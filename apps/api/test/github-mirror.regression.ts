@@ -30,7 +30,7 @@ async function main() {
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: "https://cdn.example/x.dmg", fileHash: "a".repeat(64) }), {}, "非 GitHub 外链不套镜像");
   const mirrors = { defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES, legacyMirrorPrefix: "https://proxy.example/" };
   const hash = "a".repeat(64);
-  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg, fileHash: hash }, mirrors), `${DEFAULT_GITHUB_MIRROR_PREFIXES}\nhttps://proxy.example/`, "GitHub 外链用内置镜像，保存的代理接在后面兜底");
+  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg, fileHash: hash }, mirrors), "https://proxy.example/", "单一下载地址保留以前保存的代理，旧客户端不会被换成公共镜像");
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg, fileHash: hash }, { ...mirrors, legacyMirrorPrefix: null }), DEFAULT_GITHUB_MIRROR_PREFIXES);
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg, fileHash: null }, mirrors), "https://proxy.example/", "没有哈希的外链不交给公共镜像，只用以前保存的镜像");
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg, fileHash: null }, { ...mirrors, legacyMirrorPrefix: null }), null, "没有哈希也没保存镜像时走 GitHub 原地址");
