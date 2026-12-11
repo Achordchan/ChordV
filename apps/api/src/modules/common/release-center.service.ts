@@ -1392,14 +1392,14 @@ export class ReleaseCenterService {
       try {
         assertReleaseArtifactClientUsable(artifact, platform);
         await this.assertStoredReleaseArtifactReadable(artifact);
-        const resolvedArtifact = resolveReleaseArtifactForClient(artifact, clientMirrorPrefix ?? null, { defaultMirrorPrefix: globalMirror.defaultMirrorPrefix, allowClientMirror: globalMirror.allowClientMirror });
+        const resolvedArtifact = resolveReleaseArtifactForClient(artifact, clientMirrorPrefix ?? null, { defaultMirrorPrefix: releaseArtifactMirrorPrefix(artifact, globalMirror), allowClientMirror: globalMirror.allowClientMirror });
         return resolvedArtifact;
       } catch {
         if (clientMirrorPrefix?.trim()) {
           try {
             assertReleaseArtifactClientUsable(artifact, platform);
             await this.assertStoredReleaseArtifactReadable(artifact);
-            const resolvedArtifact = resolveReleaseArtifactForClient(artifact, null, { defaultMirrorPrefix: globalMirror.defaultMirrorPrefix, allowClientMirror: globalMirror.allowClientMirror });
+            const resolvedArtifact = resolveReleaseArtifactForClient(artifact, null, { defaultMirrorPrefix: releaseArtifactMirrorPrefix(artifact, globalMirror), allowClientMirror: globalMirror.allowClientMirror });
             return resolvedArtifact;
           } catch {
           }
@@ -1824,4 +1824,18 @@ function mergeReleaseFallbackArtifacts(
     }
     return left.createdAt.getTime() - right.createdAt.getTime();
   });
+}
+
+/** GitHub 外链用内置镜像；其他外链只用以前保存的自定义镜像（内置镜像只代理 GitHub）。 */
+export function releaseArtifactMirrorPrefix(
+  artifact: { downloadUrl?: string | null },
+  mirror: { defaultMirrorPrefix: string | null; legacyMirrorPrefix: string | null }
+) {
+  try {
+    const host = new URL(String(artifact.downloadUrl ?? "")).hostname.toLowerCase();
+    if (host === "github.com") return mirror.defaultMirrorPrefix;
+  } catch {
+    // 非绝对地址（如本站相对路径）不套镜像，由 resolveReleaseArtifactForClient 处理。
+  }
+  return mirror.legacyMirrorPrefix;
 }

@@ -505,8 +505,10 @@ export class RuntimeComponentsService {
         const originUrl = row.source === "uploaded" && !("runtimeVersionLabel" in row) ? buildRuntimeComponentDownloadUrl(row.id, row.fileHash) : latestAsset?.originUrl ?? row.originUrl.trim();
         const fileName = latestAsset?.fileName ?? row.fileName;
         const isRemoteHttp = row.source !== "uploaded" && isHttpUrl(originUrl);
-        const defaultMirrorPrefix = isRemoteHttp ? globalMirror.defaultMirrorPrefix : null;
-        const allowClientMirror = isRemoteHttp ? globalMirror.allowClientMirror : false;
+        // 旧式远程组件（非版本管理）：只给非 Xray 组件套以前保存的自定义镜像；Xray 旧客户端不校验压缩包，
+        // 绝不经公共镜像下发，只给原地址。
+        const defaultMirrorPrefix = isRemoteHttp && row.kind !== "xray" ? globalMirror.legacyMirrorPrefix : null;
+        const allowClientMirror = isRemoteHttp && row.kind !== "xray" ? globalMirror.allowClientMirror : false;
         const clientMirrorPrefix = allowClientMirror ? normalizeMirrorPrefixList(input.clientMirrorPrefix) : null;
         const pinnedAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;
         // Xray 的压缩包只有在客户端声明会先校验压缩包哈希、且服务器副本有哈希时才交给公共镜像；
@@ -520,7 +522,7 @@ export class RuntimeComponentsService {
           ? buildGithubMirroredCandidates({
               githubAssetUrl,
               serverCopyUrl: originUrl,
-              mirrorPrefixes: globalMirror.defaultMirrorPrefix ?? DEFAULT_GITHUB_MIRROR_PREFIXES
+              mirrorPrefixes: DEFAULT_GITHUB_MIRROR_PREFIXES
             })
           : isRemoteHttp
           ? buildRuntimeComponentDownloadCandidates({

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { DEFAULT_GITHUB_MIRROR_PREFIXES, githubMirrorDownloadUrls, pinnedGithubReleaseAssetUrl } from "../src/modules/common/github-mirror";
-import { ReleaseCenterService } from "../src/modules/common/release-center.service";
+import { ReleaseCenterService, releaseArtifactMirrorPrefix } from "../src/modules/common/release-center.service";
 
 async function main() {
   const dmg = "https://github.com/Achordchan/ChordV/releases/download/v1.1.11/ChordV_1.1.11_build23.dmg";
@@ -28,6 +28,10 @@ async function main() {
   );
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: dmg, fileHash: null }), {}, "没有哈希的外链不能走镜像");
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: "https://cdn.example/x.dmg", fileHash: "a".repeat(64) }), {}, "非 GitHub 外链不套镜像");
+  const mirrors = { defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES, legacyMirrorPrefix: "https://proxy.example/" };
+  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg }, mirrors), DEFAULT_GITHUB_MIRROR_PREFIXES, "GitHub 外链用内置镜像");
+  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: "https://cdn.example/ChordV.dmg" }, mirrors), "https://proxy.example/", "非 GitHub 外链沿用以前保存的镜像");
+  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: "https://cdn.example/ChordV.dmg" }, { ...mirrors, legacyMirrorPrefix: null }), null);
   console.log("github mirror regression passed");
 }
 

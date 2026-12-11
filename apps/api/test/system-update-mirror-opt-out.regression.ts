@@ -23,6 +23,7 @@ function serviceWith(config: Partial<EffectiveDownloadMirrorConfig>) {
       allowClientMirror: true,
       useMirrorForSystemUpdate: true,
       systemUpdateMirrorPrefix: "https://ghfast.top/",
+      legacyMirrorPrefix: "https://ghfast.top/",
       updatedAt: null,
       ...config
     })
@@ -45,7 +46,7 @@ assert.doesNotMatch(
 );
 assert.match(
   componentsSource,
-  /const defaultMirrorPrefix = isRemoteHttp \? globalMirror\.defaultMirrorPrefix : null;/,
+  /const defaultMirrorPrefix = isRemoteHttp && row\.kind !== "xray" \? globalMirror\.legacyMirrorPrefix : null;/,
   "clients must keep receiving the configured mirror prefix"
 );
 
@@ -85,6 +86,7 @@ async function main() {
   );
   assert.equal(effective.allowClientMirror, false, "unrelated stored fields must survive the upgrade");
   assert.equal(effective.systemUpdateMirrorPrefix, "https://ghfast.top/", "后台自更新沿用以前保存的自定义镜像");
+  assert.equal(effective.legacyMirrorPrefix, "https://ghfast.top/", "非 GitHub 的旧式远程下载沿用以前保存的自定义镜像");
   assert.equal(effective.defaultMirrorPrefix?.split("\n").length, 5, "客户端固定使用内置镜像");
 
   // 保存开关不能把以前保存的自定义镜像（后台自更新还在用）抹掉。

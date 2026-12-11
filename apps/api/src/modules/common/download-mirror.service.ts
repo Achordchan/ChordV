@@ -37,6 +37,11 @@ export type EffectiveDownloadMirrorConfig = {
    * 客户端下载不再读它，只用 defaultMirrorPrefix（固定为内置镜像）。
    */
   systemUpdateMirrorPrefix: string | null;
+  /**
+   * 以前在后台保存的自定义镜像（没有则 null）。只给非 GitHub 来源的旧式远程下载用：
+   * 内置镜像只代理 GitHub，套在别的地址上会失效，这类部署仍需要它们原来配置的代理。
+   */
+  legacyMirrorPrefix: string | null;
   updatedAt: Date | null;
 };
 
@@ -120,6 +125,7 @@ export class DownloadMirrorService {
         // behaviour rather than silently changing where a server fetches updates.
         useMirrorForSystemUpdate: value.useMirrorForSystemUpdate !== false,
         systemUpdateMirrorPrefix: normalizeMirrorPrefixList(value.defaultMirrorPrefix) ?? DEFAULT_GITHUB_MIRROR_PREFIXES,
+        legacyMirrorPrefix: normalizeMirrorPrefixList(value.defaultMirrorPrefix),
         updatedAt: row?.updatedAt ?? null
       };
     } catch (error) {
@@ -132,6 +138,7 @@ export class DownloadMirrorService {
           allowClientMirror: false,
           useMirrorForSystemUpdate: true,
           systemUpdateMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+          legacyMirrorPrefix: null,
           updatedAt: null
         };
       }
@@ -140,6 +147,7 @@ export class DownloadMirrorService {
         allowClientMirror: false,
         useMirrorForSystemUpdate: true,
         systemUpdateMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+          legacyMirrorPrefix: null,
         updatedAt: null
       };
     }

@@ -688,8 +688,38 @@ async function testXrayMirrorsOnlyForClientsVerifyingArchiveHash() {
   }
 }
 
+async function testLegacyRemoteXrayNeverGetsMirrors() {
+  const xray = makeRemoteComponent({ id: "legacy_xray", kind: "xray", originUrl: "https://cdn.example.com/Xray-windows-64.zip", fileName: "Xray-windows-64.zip" });
+  const geo = makeRemoteComponent({ id: "legacy_geo", kind: "geosite", platform: "shared", architecture: "universal", originUrl: "https://cdn.example.com/geosite.dat", fileName: "geosite.dat" });
+  const service = createRuntimeComponentsService({
+    downloadMirrorService: {
+      getEffectiveConfig: async () => ({
+        defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+        legacyMirrorPrefix: "https://proxy.example/{url}",
+        allowClientMirror: false,
+        useMirrorForSystemUpdate: true,
+        updatedAt: null
+      })
+    },
+    prisma: {
+      runtimeComponent: {
+        findMany: async (input: Record<string, any>) => input.where?.kind === "xray" ? [xray] : [geo]
+      }
+    }
+  });
+  const plan = await service.getClientRuntimeComponentsPlan({ platform: "windows", architecture: "x64", xrayArchiveSha256: true });
+  const xrayPlan = plan.components.find((component) => component.kind === "xray");
+  const geoPlan = plan.components.find((component) => component.kind === "geosite");
+  assert.deepEqual(xrayPlan?.candidates, [{ label: "origin", url: "https://cdn.example.com/Xray-windows-64.zip" }], "旧式远程 Xray 没有压缩包哈希，绝不经镜像下发");
+  assert.deepEqual(geoPlan?.candidates.map((candidate) => candidate.url), [
+    "https://proxy.example/https://cdn.example.com/geosite.dat",
+    "https://cdn.example.com/geosite.dat"
+  ], "非 GitHub 的旧式远程组件沿用以前保存的自定义镜像，而不是只代理 GitHub 的内置镜像");
+}
+
 async function main() {
   testGithubMirroredCandidatesKeepServerCopyAsLastOrigin();
+  await testLegacyRemoteXrayNeverGetsMirrors();
   await testXrayMirrorsOnlyForClientsVerifyingArchiveHash();
   await testUploadedRuntimeComponentPatchIgnoresExpectedHash();
   await testUploadedRuntimeComponentUploadIgnoresExpectedHash();
