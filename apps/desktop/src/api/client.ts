@@ -1231,8 +1231,9 @@ function normalizeRuntimeComponentsPlan(
 }
 
 /**
- * Xray 的 checksumSha256 是压缩包哈希（下载后、解压前校验），不能拿 expectedHash 充当：
- * 那是给解压后可执行文件用的。没有压缩包哈希时只保留服务器副本，绝不从公共镜像下载未校验的内核。
+ * Xray 的 checksumSha256 是压缩包哈希（下载后、解压前校验），优先用 archiveSha256。
+ * 候选地址由后台把关：只有带压缩包哈希的版本才会下发内置公共镜像；没有哈希的旧式远程组件
+ * 只会带管理员早先保存的代理和服务器地址，这里原样保留，不能再过滤，否则只能走代理的部署会装不上内核。
  */
 export function normalizeRuntimeComponentPlanItem(
   item: ClientRuntimeComponentsPlanDto["components"][number],
@@ -1241,9 +1242,7 @@ export function normalizeRuntimeComponentPlanItem(
   const checksumSha256 = item.kind === "xray"
     ? normalizeSha256Hex(item.archiveSha256) ?? normalizeSha256Hex(item.expectedHash)
     : normalizeSha256Hex(item.expectedHash);
-  const candidates = item.kind === "xray" && !checksumSha256
-    ? item.candidates.filter((candidate) => candidate.label === "origin")
-    : item.candidates;
+  const candidates = item.candidates;
   return {
       id: item.id,
       revision: item.updatedAt ?? null,
