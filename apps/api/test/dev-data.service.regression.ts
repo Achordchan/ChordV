@@ -9638,7 +9638,8 @@ async function testRuntimePlanExposesConfiguredMirrorFields() {
   const service = createRuntimeComponentsService({
     downloadMirrorService: {
       getEffectiveConfig: async () => ({
-        defaultMirrorPrefix: "https://ghfast.top/",
+        defaultMirrorPrefix: "https://builtin.example/",
+        legacyMirrorPrefix: "https://ghfast.top/",
         allowClientMirror: true,
         updatedAt: null
       })
@@ -9662,9 +9663,13 @@ async function testRuntimePlanExposesConfiguredMirrorFields() {
   });
 
   assert.equal(plan.components.length, 3);
-  for (const component of plan.components) {
+  const xray = plan.components.find((component) => component.kind === "xray");
+  assert.equal(xray?.allowClientMirror, false, "legacy remote Xray archives are never served through mirrors");
+  assert.equal(xray?.defaultMirrorPrefix, null);
+  assert.deepEqual(xray?.candidates, [{ label: "origin", url: xray?.originUrl }]);
+  for (const component of plan.components.filter((item) => item.kind !== "xray")) {
     assert.equal(component.allowClientMirror, true, "client plan should expose configured allowClientMirror");
-    assert.equal(component.defaultMirrorPrefix, "https://ghfast.top/", "client plan should expose global default mirrors");
+    assert.equal(component.defaultMirrorPrefix, "https://ghfast.top/", "legacy non-GitHub remote downloads keep the saved mirror");
     assert.equal(
       component.resolvedUrl,
       `https://client-mirror.example.com/${component.originUrl}`,
