@@ -721,8 +721,39 @@ async function testLegacyRemoteXrayKeepsOnlyOperatorProxy() {
   ], "非 GitHub 的旧式远程组件沿用以前保存的自定义镜像，而不是只代理 GitHub 的内置镜像");
 }
 
+async function testPinnedGithubComponentKeepsSavedProxyAfterBuiltInMirrors() {
+  const github = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202612110000/geosite.dat";
+  const geo = {
+    ...makeRemoteComponent({ id: "pinned_geo", kind: "geosite", platform: "shared", architecture: "universal", originUrl: github, fileName: "geosite.dat" }),
+    githubAssetUrl: github
+  };
+  const service = createRuntimeComponentsService({
+    downloadMirrorService: {
+      getEffectiveConfig: async () => ({
+        defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+        legacyMirrorPrefix: "https://proxy.example/{url}",
+        allowClientMirror: false,
+        useMirrorForSystemUpdate: true,
+        updatedAt: null
+      })
+    },
+    prisma: {
+      runtimeComponent: {
+        findMany: async (input: Record<string, any>) => input.where?.kind === "xray" ? [] : [geo]
+      }
+    }
+  });
+  const plan = await service.getClientRuntimeComponentsPlan({ platform: "macos", architecture: "arm64" });
+  const urls = plan.components.find((component) => component.kind === "geosite")?.candidates.map((candidate) => candidate.url) ?? [];
+  const builtIn = DEFAULT_GITHUB_MIRROR_PREFIXES.split("\n").map((prefix) => `${prefix}${github}`);
+  assert.deepEqual(urls.slice(0, builtIn.length), builtIn, "内置镜像排在前面");
+  assert.ok(urls.includes(`https://proxy.example/${github}`), "管理员以前保存的代理留作候选，只能经代理访问 GitHub 的部署仍能下载");
+  assert.ok(urls.indexOf(`https://proxy.example/${github}`) > urls.indexOf(builtIn.at(-1)!), "保存的代理排在内置镜像之后");
+}
+
 async function main() {
   testGithubMirroredCandidatesKeepServerCopyAsLastOrigin();
+  await testPinnedGithubComponentKeepsSavedProxyAfterBuiltInMirrors();
   await testLegacyRemoteXrayKeepsOnlyOperatorProxy();
   await testXrayMirrorsOnlyForClientsVerifyingArchiveHash();
   await testUploadedRuntimeComponentPatchIgnoresExpectedHash();

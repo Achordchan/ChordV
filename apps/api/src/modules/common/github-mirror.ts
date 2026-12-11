@@ -12,6 +12,14 @@ export const DEFAULT_GITHUB_MIRROR_PREFIXES = [
   "https://ghproxy.net/"
 ].join("\n");
 
+/**
+ * 内置公共镜像在前，管理员以前保存的自定义代理接在后面兜底：有些部署的客户端只能经那个代理访问 GitHub，
+ * 外链安装包又没有服务器副本，去掉它会让原本能下的更新下不了。重复地址由 githubMirrorDownloadUrls 去重。
+ */
+export function builtInMirrorsWithSavedFallback(builtIn: string | null | undefined, saved: string | null | undefined) {
+  return [builtIn ?? DEFAULT_GITHUB_MIRROR_PREFIXES, saved].filter((item): item is string => Boolean(item && item.trim())).join("\n");
+}
+
 /** 只有固定到某个 Release 标签的 GitHub 文件地址才能交给公共加速镜像，latest 会被镜像缓存成旧版。 */
 export function pinnedGithubReleaseAssetUrl(value: string | null | undefined) {
   if (!value) return null;

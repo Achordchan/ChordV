@@ -31,7 +31,7 @@ import { moveUploadedFile } from "./upload-file.utils";
 import { fetchPublicHttpUrl } from "./remote-url.utils";
 import { AdminRuntimeEventsService } from "./admin-runtime-events.service";
 import { DownloadMirrorService } from "./download-mirror.service";
-import { DEFAULT_GITHUB_MIRROR_PREFIXES, buildGithubMirroredCandidates } from "./github-mirror";
+import { DEFAULT_GITHUB_MIRROR_PREFIXES, buildGithubMirroredCandidates, builtInMirrorsWithSavedFallback } from "./github-mirror";
 export { DEFAULT_GITHUB_MIRROR_PREFIXES, buildGithubMirroredCandidates } from "./github-mirror";
 import { resolveGithubLatestReleaseAsset } from "./github-latest-release";
 
@@ -522,7 +522,8 @@ export class RuntimeComponentsService {
           ? buildGithubMirroredCandidates({
               githubAssetUrl,
               serverCopyUrl: originUrl,
-              mirrorPrefixes: DEFAULT_GITHUB_MIRROR_PREFIXES
+              // 内置镜像优先，管理员以前保存的自定义代理接在后面（只能经代理访问 GitHub 的部署仍能下载）。
+              mirrorPrefixes: builtInMirrorsWithSavedFallback(DEFAULT_GITHUB_MIRROR_PREFIXES, globalMirror.legacyMirrorPrefix)
             })
           : isRemoteHttp
           ? buildRuntimeComponentDownloadCandidates({

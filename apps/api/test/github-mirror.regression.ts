@@ -29,7 +29,16 @@ async function main() {
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: dmg, fileHash: null }), {}, "没有哈希的外链不能走镜像");
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: "https://cdn.example/x.dmg", fileHash: "a".repeat(64) }), {}, "非 GitHub 外链不套镜像");
   const mirrors = { defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES, legacyMirrorPrefix: "https://proxy.example/" };
-  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg }, mirrors), DEFAULT_GITHUB_MIRROR_PREFIXES, "GitHub 外链用内置镜像");
+  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg }, mirrors), `${DEFAULT_GITHUB_MIRROR_PREFIXES}\nhttps://proxy.example/`, "GitHub 外链用内置镜像，保存的代理接在后面兜底");
+  assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg }, { ...mirrors, legacyMirrorPrefix: null }), DEFAULT_GITHUB_MIRROR_PREFIXES);
+  const withSavedProxy = Object.assign(Object.create(ReleaseCenterService.prototype), {
+    downloadMirrorService: { getEffectiveConfig: async () => ({ defaultMirrorPrefix: "https://m.example/", legacyMirrorPrefix: "https://proxy.example/", allowClientMirror: false, useMirrorForSystemUpdate: true, updatedAt: null }) }
+  }) as any;
+  assert.deepEqual(
+    await withSavedProxy.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: dmg, fileHash: "a".repeat(64) }),
+    { mirrorDownloadUrls: [`https://m.example/${dmg}`, `https://proxy.example/${dmg}`, dmg] },
+    "外链安装包没有服务器副本，保存的代理留作镜像候选"
+  );
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: "https://cdn.example/ChordV.dmg" }, mirrors), "https://proxy.example/", "非 GitHub 外链沿用以前保存的镜像");
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: "https://cdn.example/ChordV.dmg" }, { ...mirrors, legacyMirrorPrefix: null }), null);
   assert.equal(

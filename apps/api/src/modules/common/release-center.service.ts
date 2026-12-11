@@ -24,7 +24,7 @@ import type {
 import { ClientEventsPublisher } from "./client-events.publisher";
 import { AdminRuntimeEventsService } from "./admin-runtime-events.service";
 import { PrismaService } from "./prisma.service";
-import { githubMirrorDownloadUrls, pinnedGithubReleaseAssetUrl } from "./github-mirror";
+import { builtInMirrorsWithSavedFallback, githubMirrorDownloadUrls, pinnedGithubReleaseAssetUrl } from "./github-mirror";
 import { DownloadMirrorService } from "./download-mirror.service";
 import { throwLocalReadAsServiceUnavailable, throwLocalSaveAsServiceUnavailable } from "./prisma-error.utils";
 import {
@@ -186,7 +186,7 @@ export class ReleaseCenterService {
     if (!githubAssetUrl) return {};
     try {
       const mirror = await this.downloadMirrorService.getEffectiveConfig();
-      return { mirrorDownloadUrls: githubMirrorDownloadUrls(githubAssetUrl, mirror.defaultMirrorPrefix) };
+      return { mirrorDownloadUrls: githubMirrorDownloadUrls(githubAssetUrl, builtInMirrorsWithSavedFallback(mirror.defaultMirrorPrefix, mirror.legacyMirrorPrefix)) };
     } catch {
       return { mirrorDownloadUrls: githubMirrorDownloadUrls(githubAssetUrl, null) };
     }
@@ -1827,12 +1827,14 @@ function mergeReleaseFallbackArtifacts(
 }
 
 /**
- * 固定标签的 GitHub Release 外链用内置镜像；其他外链（含 releases/latest 这类会被镜像缓存成旧版的别名）
- * 只用以前保存的自定义镜像，与本 PR 之前一致。
+ * 固定标签的 GitHub Release 外链用内置镜像，以前保存的自定义镜像接在后面兜底；其他外链（含 releases/latest
+ * 这类会被镜像缓存成旧版的别名）只用以前保存的自定义镜像，与本 PR 之前一致。
  */
 export function releaseArtifactMirrorPrefix(
   artifact: { downloadUrl?: string | null },
   mirror: { defaultMirrorPrefix: string | null; legacyMirrorPrefix: string | null }
 ) {
-  return pinnedGithubReleaseAssetUrl(artifact.downloadUrl) ? mirror.defaultMirrorPrefix : mirror.legacyMirrorPrefix;
+  return pinnedGithubReleaseAssetUrl(artifact.downloadUrl)
+    ? builtInMirrorsWithSavedFallback(mirror.defaultMirrorPrefix, mirror.legacyMirrorPrefix)
+    : mirror.legacyMirrorPrefix;
 }
