@@ -9663,16 +9663,10 @@ async function testRuntimePlanExposesConfiguredMirrorFields() {
   });
 
   assert.equal(plan.components.length, 3);
-  const xray = plan.components.find((component) => component.kind === "xray");
-  assert.equal(xray?.allowClientMirror, false, "legacy remote Xray never accepts a client-chosen mirror");
-  assert.equal(xray?.defaultMirrorPrefix, "https://ghfast.top/", "legacy remote Xray keeps the operator's saved proxy");
-  assert.deepEqual(xray?.candidates, [
-    { label: "default_mirror", url: `https://ghfast.top/${xray?.originUrl}` },
-    { label: "origin", url: xray?.originUrl }
-  ]);
-  for (const component of plan.components.filter((item) => item.kind !== "xray")) {
+  // 旧式远程组件（含 Xray）与本 PR 之前一致：管理员保存的镜像 + 允许时的客户端镜像。
+  for (const component of plan.components) {
     assert.equal(component.allowClientMirror, true, "client plan should expose configured allowClientMirror");
-    assert.equal(component.defaultMirrorPrefix, "https://ghfast.top/", "legacy non-GitHub remote downloads keep the saved mirror");
+    assert.equal(component.defaultMirrorPrefix, "https://ghfast.top/", "legacy remote downloads keep the saved mirror");
     assert.equal(
       component.resolvedUrl,
       `https://client-mirror.example.com/${component.originUrl}`,

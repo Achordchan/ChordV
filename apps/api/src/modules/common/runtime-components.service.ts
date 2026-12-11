@@ -506,9 +506,10 @@ export class RuntimeComponentsService {
         const fileName = latestAsset?.fileName ?? row.fileName;
         const isRemoteHttp = row.source !== "uploaded" && isHttpUrl(originUrl);
         // 旧式远程组件（非版本管理）保持本 PR 之前的行为：套管理员以前保存的自定义镜像（没有就只给原地址）。
-        // 内置公共镜像从不用于这条路径；Xray 也不接受客户端自定义镜像（旧客户端不校验压缩包）。
+        // 内置公共镜像从不用于这条路径；客户端以前保存的自定义镜像也照旧生效（含 Xray），
+        // 有的用户只能经自己的代理访问这些远程地址。
         const defaultMirrorPrefix = isRemoteHttp ? globalMirror.legacyMirrorPrefix : null;
-        const allowClientMirror = isRemoteHttp && row.kind !== "xray" ? globalMirror.allowClientMirror : false;
+        const allowClientMirror = isRemoteHttp ? globalMirror.allowClientMirror : false;
         const clientMirrorPrefix = allowClientMirror ? normalizeMirrorPrefixList(input.clientMirrorPrefix) : null;
         const pinnedAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;
         // Xray 的压缩包只有在客户端声明会先校验压缩包哈希、且服务器副本有哈希时才交给公共镜像；

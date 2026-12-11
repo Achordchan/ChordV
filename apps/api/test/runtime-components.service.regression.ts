@@ -688,7 +688,7 @@ async function testXrayMirrorsOnlyForClientsVerifyingArchiveHash() {
   }
 }
 
-async function testLegacyRemoteXrayKeepsOnlyOperatorProxy() {
+async function testLegacyRemoteXrayKeepsSavedProxies() {
   const xray = makeRemoteComponent({ id: "legacy_xray", kind: "xray", originUrl: "https://cdn.example.com/Xray-windows-64.zip", fileName: "Xray-windows-64.zip" });
   const geo = makeRemoteComponent({ id: "legacy_geo", kind: "geosite", platform: "shared", architecture: "universal", originUrl: "https://cdn.example.com/geosite.dat", fileName: "geosite.dat" });
   const service = createRuntimeComponentsService({
@@ -714,7 +714,24 @@ async function testLegacyRemoteXrayKeepsOnlyOperatorProxy() {
     "https://proxy.example/https://cdn.example.com/Xray-windows-64.zip",
     "https://cdn.example.com/Xray-windows-64.zip"
   ], "旧式远程 Xray 保留管理员保存的代理（本 PR 之前的行为），绝不套内置公共镜像");
-  assert.equal(xrayPlan?.allowClientMirror, false, "Xray 不接受客户端自定义镜像");
+  assert.equal(xrayPlan?.allowClientMirror, false, "后台没允许客户端镜像时 Xray 也不接受");
+  const permissive = createRuntimeComponentsService({
+    downloadMirrorService: {
+      getEffectiveConfig: async () => ({
+        defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+        legacyMirrorPrefix: null,
+        allowClientMirror: true,
+        useMirrorForSystemUpdate: true,
+        updatedAt: null
+      })
+    },
+    prisma: { runtimeComponent: { findMany: async (input: Record<string, any>) => input.where?.kind === "xray" ? [xray] : [] } }
+  });
+  const withClientProxy = await permissive.getClientRuntimeComponentsPlan({ platform: "windows", architecture: "x64", clientMirrorPrefix: "https://my-proxy.example/" });
+  assert.deepEqual(withClientProxy.components.find((component) => component.kind === "xray")?.candidates.map((candidate) => candidate.url), [
+    "https://my-proxy.example/https://cdn.example.com/Xray-windows-64.zip",
+    "https://cdn.example.com/Xray-windows-64.zip"
+  ], "旧式远程 Xray 照旧接受客户端保存的代理（本 PR 之前的行为）");
   assert.deepEqual(geoPlan?.candidates.map((candidate) => candidate.url), [
     "https://proxy.example/https://cdn.example.com/geosite.dat",
     "https://cdn.example.com/geosite.dat"
@@ -754,7 +771,7 @@ async function testPinnedGithubComponentKeepsSavedProxyAfterBuiltInMirrors() {
 async function main() {
   testGithubMirroredCandidatesKeepServerCopyAsLastOrigin();
   await testPinnedGithubComponentKeepsSavedProxyAfterBuiltInMirrors();
-  await testLegacyRemoteXrayKeepsOnlyOperatorProxy();
+  await testLegacyRemoteXrayKeepsSavedProxies();
   await testXrayMirrorsOnlyForClientsVerifyingArchiveHash();
   await testUploadedRuntimeComponentPatchIgnoresExpectedHash();
   await testUploadedRuntimeComponentUploadIgnoresExpectedHash();
