@@ -505,9 +505,9 @@ export class RuntimeComponentsService {
         const originUrl = row.source === "uploaded" && !("runtimeVersionLabel" in row) ? buildRuntimeComponentDownloadUrl(row.id, row.fileHash) : latestAsset?.originUrl ?? row.originUrl.trim();
         const fileName = latestAsset?.fileName ?? row.fileName;
         const isRemoteHttp = row.source !== "uploaded" && isHttpUrl(originUrl);
-        // 旧式远程组件（非版本管理）：只给非 Xray 组件套以前保存的自定义镜像；Xray 旧客户端不校验压缩包，
-        // 绝不经公共镜像下发，只给原地址。
-        const defaultMirrorPrefix = isRemoteHttp && row.kind !== "xray" ? globalMirror.legacyMirrorPrefix : null;
+        // 旧式远程组件（非版本管理）保持本 PR 之前的行为：套管理员以前保存的自定义镜像（没有就只给原地址）。
+        // 内置公共镜像从不用于这条路径；Xray 也不接受客户端自定义镜像（旧客户端不校验压缩包）。
+        const defaultMirrorPrefix = isRemoteHttp ? globalMirror.legacyMirrorPrefix : null;
         const allowClientMirror = isRemoteHttp && row.kind !== "xray" ? globalMirror.allowClientMirror : false;
         const clientMirrorPrefix = allowClientMirror ? normalizeMirrorPrefixList(input.clientMirrorPrefix) : null;
         const pinnedAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;

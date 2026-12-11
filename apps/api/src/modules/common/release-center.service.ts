@@ -1826,16 +1826,13 @@ function mergeReleaseFallbackArtifacts(
   });
 }
 
-/** GitHub 外链用内置镜像；其他外链只用以前保存的自定义镜像（内置镜像只代理 GitHub）。 */
+/**
+ * 固定标签的 GitHub Release 外链用内置镜像；其他外链（含 releases/latest 这类会被镜像缓存成旧版的别名）
+ * 只用以前保存的自定义镜像，与本 PR 之前一致。
+ */
 export function releaseArtifactMirrorPrefix(
   artifact: { downloadUrl?: string | null },
   mirror: { defaultMirrorPrefix: string | null; legacyMirrorPrefix: string | null }
 ) {
-  try {
-    const host = new URL(String(artifact.downloadUrl ?? "")).hostname.toLowerCase();
-    if (host === "github.com") return mirror.defaultMirrorPrefix;
-  } catch {
-    // 非绝对地址（如本站相对路径）不套镜像，由 resolveReleaseArtifactForClient 处理。
-  }
-  return mirror.legacyMirrorPrefix;
+  return pinnedGithubReleaseAssetUrl(artifact.downloadUrl) ? mirror.defaultMirrorPrefix : mirror.legacyMirrorPrefix;
 }

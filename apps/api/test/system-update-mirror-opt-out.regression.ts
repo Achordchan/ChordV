@@ -46,7 +46,7 @@ assert.doesNotMatch(
 );
 assert.match(
   componentsSource,
-  /const defaultMirrorPrefix = isRemoteHttp && row\.kind !== "xray" \? globalMirror\.legacyMirrorPrefix : null;/,
+  /const defaultMirrorPrefix = isRemoteHttp \? globalMirror\.legacyMirrorPrefix : null;/,
   "clients must keep receiving the configured mirror prefix"
 );
 

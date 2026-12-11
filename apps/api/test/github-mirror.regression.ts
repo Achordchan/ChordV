@@ -32,6 +32,11 @@ async function main() {
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: dmg }, mirrors), DEFAULT_GITHUB_MIRROR_PREFIXES, "GitHub 外链用内置镜像");
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: "https://cdn.example/ChordV.dmg" }, mirrors), "https://proxy.example/", "非 GitHub 外链沿用以前保存的镜像");
   assert.equal(releaseArtifactMirrorPrefix({ downloadUrl: "https://cdn.example/ChordV.dmg" }, { ...mirrors, legacyMirrorPrefix: null }), null);
+  assert.equal(
+    releaseArtifactMirrorPrefix({ downloadUrl: "https://github.com/Achordchan/ChordV/releases/latest/download/ChordV.dmg" }, { ...mirrors, legacyMirrorPrefix: null }),
+    null,
+    "latest 别名不套内置镜像，以免镜像缓存旧版"
+  );
   console.log("github mirror regression passed");
 }
 
