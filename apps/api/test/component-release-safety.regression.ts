@@ -36,7 +36,14 @@ async function main() {
   const result = await rows.clientRows([{id:"one",kind:"xray",platform:"windows",expectedHash:"old-hash",archiveEntryName:"custom.exe"}] as never);
   assert.equal(result[0].expectedHash,"new-hash","旧组件 expectedHash 不得污染启用版本");
   assert.equal(result[0].archiveEntryName,"xray.exe");
-  assert.equal(result[0].githubAssetUrl,undefined,"Xray 仍由服务器分发");
+  assert.equal(result[0].githubAssetUrl,undefined,"无固定 GitHub 来源的 Xray 不给镜像地址");
+  const xrayPinned="https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-macos-arm64-v8a.zip";
+  const xrayRows = new RuntimeVersionService({
+    runtimeComponentDelivery:{findMany:async()=>[{componentId:"x",activeVersionId:"xv"}]},
+    runtimeComponentVersion:{findUnique:async()=>({id:"xv",status:"ready",storedFilePath:"versions/xv",fileHash:"a".repeat(64),fileSizeBytes:1n,resolvedUrl:xrayPinned,updatedAt:new Date()})}
+  } as never, {publish(){}} as never);
+  const xrayPinnedRows = await xrayRows.clientRows([{id:"x",kind:"xray",platform:"macos"}] as never);
+  assert.equal(xrayPinnedRows[0].githubAssetUrl,xrayPinned,"固定标签的 Xray 带上 GitHub 地址，是否下发镜像由组件计划按客户端能力决定");
   const pinned="https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202611102204/geosite.dat";
   const geoRows = new RuntimeVersionService({
     runtimeComponentDelivery:{findMany:async()=>[{componentId:"geo",activeVersionId:"geo-version"}]},

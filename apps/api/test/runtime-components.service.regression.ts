@@ -629,8 +629,68 @@ function testGithubMirroredCandidatesKeepServerCopyAsLastOrigin() {
   assert.equal(defaults.at(-1)?.url, server);
 }
 
+async function testXrayMirrorsOnlyForClientsVerifyingArchiveHash() {
+  const github = "https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-macos-arm64-v8a.zip";
+  const server = "https://v.achord.cn/api/downloads/runtime-versions/xray-version";
+  const previousRoot = process.env.CHORDV_RELEASE_STORAGE_ROOT;
+  const storageRoot = await fs.mkdtemp(path.join(tmpdir(), "chordv-runtime-xray-mirror-"));
+  process.env.CHORDV_RELEASE_STORAGE_ROOT = storageRoot;
+  const storedFilePath = path.join("versions", "xray-version");
+  const body = Buffer.alloc(2048, 7);
+  await fs.mkdir(path.dirname(path.join(storageRoot, "runtime-components", storedFilePath)), { recursive: true });
+  await fs.writeFile(path.join(storageRoot, "runtime-components", storedFilePath), body);
+  const archiveHash = require("node:crypto").createHash("sha256").update(body).digest("hex") as string;
+  const managedXray = (fileHash: string | null) => ({
+    ...makeRemoteComponent({ id: "xray_macos_arm64", kind: "xray", platform: "macos", architecture: "arm64", fileName: "Xray-macos-arm64-v8a.zip" }),
+    source: "uploaded",
+    originUrl: server,
+    storedFilePath,
+    fileSizeBytes: BigInt(body.length),
+    fileHash,
+    expectedHash: fileHash,
+    runtimeVersionLabel: "v26.3.27",
+    githubAssetUrl: github
+  });
+  const planFor = async (row: Record<string, unknown>, xrayArchiveSha256?: boolean) => {
+    const service = createRuntimeComponentsService({
+      prisma: {
+        runtimeComponent: {
+          findMany: async (input: Record<string, any>) => input.where?.kind === "xray" ? [row] : []
+        }
+      }
+    });
+    const plan = await service.getClientRuntimeComponentsPlan({ platform: "macos", architecture: "arm64", xrayArchiveSha256 });
+    return plan.components[0] as (typeof plan.components)[number] & { archiveSha256?: string | null };
+  };
+
+  try {
+    const legacy = await planFor(managedXray(archiveHash));
+    assert.deepEqual(legacy.candidates, [{ label: "origin", url: server }], "旧客户端不校验 Xray 压缩包，只能拿到服务器副本");
+    assert.equal(legacy.archiveSha256, undefined);
+    assert.equal(legacy.expectedHash, null, "Xray 的 expectedHash 仍不下发，避免旧客户端拿压缩包哈希校验可执行文件");
+
+    const capable = await planFor(managedXray(archiveHash), true);
+    assert.equal(capable.archiveSha256, archiveHash, "声明会校验的客户端拿到压缩包哈希");
+    assert.equal(capable.expectedHash, null);
+    assert.equal(capable.candidates.at(-1)?.url, server, "服务器副本仍是最后的唯一 origin");
+    assert.equal(capable.candidates.filter((candidate) => candidate.label === "origin").length, 1);
+    assert.ok(capable.candidates.some((candidate) => candidate.url === github), "包含 GitHub 直连");
+    assert.ok(capable.candidates.some((candidate) => candidate.url.endsWith(github) && candidate.url !== github), "包含加速镜像");
+    assert.equal(capable.resolvedUrl, capable.candidates[0].url);
+
+    const noHash = await planFor(managedXray(null), true);
+    assert.deepEqual(noHash.candidates, [{ label: "origin", url: server }], "没有压缩包哈希就不交给公共镜像");
+    assert.equal(noHash.archiveSha256, undefined);
+  } finally {
+    if (previousRoot === undefined) delete process.env.CHORDV_RELEASE_STORAGE_ROOT;
+    else process.env.CHORDV_RELEASE_STORAGE_ROOT = previousRoot;
+    await fs.rm(storageRoot, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   testGithubMirroredCandidatesKeepServerCopyAsLastOrigin();
+  await testXrayMirrorsOnlyForClientsVerifyingArchiveHash();
   await testUploadedRuntimeComponentPatchIgnoresExpectedHash();
   await testUploadedRuntimeComponentUploadIgnoresExpectedHash();
   await testUploadedRuntimeComponentDeliverableIgnoresStaleExpectedHashMismatch();

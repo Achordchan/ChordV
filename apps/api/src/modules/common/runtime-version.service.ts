@@ -266,8 +266,9 @@ export class RuntimeVersionService {
         storedFilePath: version.storedFilePath, fileSizeBytes: version.fileSizeBytes, fileHash: version.fileHash, expectedHash: version.fileHash,
         archiveEntryName: row.kind === "xray" ? (row.platform === "windows" ? "xray.exe" : "xray") : null,
         runtimeVersionLabel: version.versionLabel ?? undefined, defaultMirrorPrefix: null, allowClientMirror: false, updatedAt: version.publishedAt ?? version.updatedAt,
-        // GEO 由客户端经公共镜像直接从 GitHub 下载，服务器上这份只做哈希比对和最后兜底。
-        ...(row.kind !== "xray" && pinnedGithubReleaseAssetUrl(version.resolvedUrl) ? { githubAssetUrl: pinnedGithubReleaseAssetUrl(version.resolvedUrl)! } : {}) });
+        // 客户端经公共镜像直接从 GitHub 下载，服务器上这份只做哈希比对和最后兜底。
+        // Xray 是否真的下发镜像由组件计划按客户端能力决定（见 getClientRuntimeComponentsPlan）。
+        ...(pinnedGithubReleaseAssetUrl(version.resolvedUrl) ? { githubAssetUrl: pinnedGithubReleaseAssetUrl(version.resolvedUrl)! } : {}) });
     }
     return result;
   }

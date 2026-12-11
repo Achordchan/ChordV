@@ -508,7 +508,14 @@ export class RuntimeComponentsService {
         const defaultMirrorPrefix = isRemoteHttp ? globalMirror.defaultMirrorPrefix : null;
         const allowClientMirror = isRemoteHttp ? globalMirror.allowClientMirror : false;
         const clientMirrorPrefix = allowClientMirror ? normalizeMirrorPrefixList(input.clientMirrorPrefix) : null;
-        const githubAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;
+        const pinnedAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;
+        // Xray 的压缩包只有在客户端声明会先校验压缩包哈希、且服务器副本有哈希时才交给公共镜像；
+        // 旧客户端不校验 Xray 压缩包，对它们仍只给服务器副本。
+        const xrayArchiveSha256 =
+          row.kind === "xray" && pinnedAssetUrl && input.xrayArchiveSha256 && row.source === "uploaded"
+            ? normalizeSha256Hex(row.fileHash)
+            : null;
+        const githubAssetUrl = row.kind === "xray" ? (xrayArchiveSha256 ? pinnedAssetUrl : undefined) : pinnedAssetUrl;
         const candidates = githubAssetUrl
           ? buildGithubMirroredCandidates({
               githubAssetUrl,
@@ -544,6 +551,7 @@ export class RuntimeComponentsService {
             archiveEntryName: row.archiveEntryName
           }),
           expectedHash,
+          ...(xrayArchiveSha256 ? { archiveSha256: xrayArchiveSha256 } : {}),
           versionLabel: (row as typeof row & { runtimeVersionLabel?: string }).runtimeVersionLabel ?? latestAsset?.versionLabel ?? null,
           updatedAt: latestAsset?.revision
             ?? (row.updatedAt instanceof Date ? row.updatedAt.toISOString() : new Date(0).toISOString()),

@@ -198,6 +198,12 @@ class RuntimeComponentsPlanDto {
   @IsString()
   @MaxLength(512)
   clientMirrorPrefix?: string | null;
+
+  /** 新客户端声明会先校验 Xray 压缩包哈希再解压；只有这样才给它下发 Xray 的公共镜像地址。 */
+  @IsOptional()
+  @IsString()
+  @IsIn(["1", "true"])
+  xrayArchiveSha256?: string;
 }
 
 class RuntimeComponentFailureDto {
@@ -445,7 +451,8 @@ export class ClientController {
     return this.runtimeComponentsService.getClientRuntimeComponentsPlan({
       platform: query.platform,
       architecture: query.architecture,
-      clientMirrorPrefix: query.clientMirrorPrefix ?? null
+      clientMirrorPrefix: query.clientMirrorPrefix ?? null,
+      xrayArchiveSha256: query.xrayArchiveSha256 === "1" || query.xrayArchiveSha256 === "true"
     });
   }
 
