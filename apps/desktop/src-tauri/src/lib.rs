@@ -604,6 +604,10 @@ struct DesktopInstallerDownloadProgress {
     total_bytes: Option<u64>,
     local_path: Option<String>,
     message: Option<String>,
+    /// The URL this package is coming from, so the UI can show which line (mirror,
+    /// GitHub or the server fallback) the download took.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_url: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1754,6 +1758,7 @@ async fn download_desktop_installer_inner(
                 &app,
                 &progress_channel,
                 DesktopInstallerDownloadProgress {
+                    source_url: Some(url.to_string()),
                     phase: "preparing".into(),
                     file_name: Some(file_name.clone()),
                     downloaded_bytes: 0,
@@ -1790,6 +1795,7 @@ async fn download_desktop_installer_inner(
                         &app,
                         &progress_channel,
                         DesktopInstallerDownloadProgress {
+                            source_url: Some(url.to_string()),
                             phase: "completed".into(),
                             file_name: Some(file_name.clone()),
                             downloaded_bytes: metadata.len(),
@@ -1841,6 +1847,7 @@ async fn download_desktop_installer_inner(
                 &app,
                 &progress_channel,
                 DesktopInstallerDownloadProgress {
+                    source_url: Some(url.to_string()),
                     phase: "downloading".into(),
                     file_name: Some(file_name.clone()),
                     downloaded_bytes: 0,
@@ -1899,6 +1906,7 @@ async fn download_desktop_installer_inner(
                 &app,
                 &progress_channel,
                 DesktopInstallerDownloadProgress {
+                    source_url: Some(url.to_string()),
                     phase: "downloading".into(),
                     file_name: Some(file_name.clone()),
                     downloaded_bytes,
@@ -1956,6 +1964,7 @@ async fn download_desktop_installer_inner(
                             &app,
                             &progress_channel,
                             DesktopInstallerDownloadProgress {
+                                source_url: Some(url.to_string()),
                                 phase: "downloading".into(),
                                 file_name: Some(file_name.clone()),
                                 downloaded_bytes,
@@ -1983,6 +1992,7 @@ async fn download_desktop_installer_inner(
                     &app,
                     &progress_channel,
                     DesktopInstallerDownloadProgress {
+                        source_url: Some(url.to_string()),
                         phase: "downloading".into(),
                         file_name: Some(file_name.clone()),
                         downloaded_bytes,
@@ -1996,6 +2006,7 @@ async fn download_desktop_installer_inner(
 
             file.flush().map_err(|error| format!("写入安装器文件失败：{error}"))?;
             send_update_download_progress(&app, &progress_channel, DesktopInstallerDownloadProgress {
+                source_url: Some(url.to_string()),
                 phase: "verifying".into(), file_name: Some(file_name.clone()), downloaded_bytes,
                 total_bytes, local_path: None, message: Some("正在校验客户端更新包…".into()),
             });
@@ -2020,6 +2031,7 @@ async fn download_desktop_installer_inner(
                 &app,
                 &progress_channel,
                 DesktopInstallerDownloadProgress {
+                    source_url: Some(url.to_string()),
                     phase: "completed".into(),
                     file_name: Some(file_name.clone()),
                     downloaded_bytes,

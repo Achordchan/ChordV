@@ -278,7 +278,8 @@ export function App() {
       }) => Promise<import("./hooks/useRuntimeAssets").RuntimeAssetsCheckSummary | null>)
     | null
   >(null);
-  // Only legacy mirror-eligible downloads consume this saved override.
+  // 客户端已没有设置自定义镜像的入口；旧版本留下的设置只对后台仍允许客户端镜像的旧式下载生效，
+  // 保留它是为了只能经该代理下载的用户不被断掉，下载失败时可一键清除。
   const [runtimeMirrorPrefix, setRuntimeMirrorPrefix] = useState(() => {
     try { return localStorage.getItem(RUNTIME_COMPONENT_MIRROR_PREFIX_KEY) ?? ""; } catch { return ""; }
   });

@@ -6,6 +6,7 @@
 .progress { margin: 15px 0 13px; background: #e8edf1; }
 .footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .amount { min-width: 0; font-size: 12px; line-height: 18px; color: #71808d; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.route { white-space: nowrap; }
 .actions { flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
 .detailButton, .actionButton { font-family: inherit; font-size: 12px; font-weight: 500; padding: 2px 0; height: 24px; border-radius: 3px; }
 .actionButton { border-left: 1px solid #dce3e9; padding-left: 12px; }

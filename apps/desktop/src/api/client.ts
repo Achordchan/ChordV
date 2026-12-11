@@ -24,6 +24,7 @@ import type {
 } from "@chordv/shared";
 import type {
   ClientRuntimeComponentsPlan,
+  RuntimeComponentDownloadItem,
   RuntimeComponentFailureReportInput
 } from "../lib/runtimeComponents";
 import { loadDesktopRuntimeEnvironment } from "../lib/runtime";
@@ -641,6 +642,8 @@ export async function fetchRuntimeComponentsPlan(input?: {
     if (mirrorPrefix) {
       query.set("clientMirrorPrefix", mirrorPrefix);
     }
+    // 本客户端下载 Xray 时会先按 archiveSha256 校验压缩包，后台据此才给 Xray 下发公共镜像。
+    query.set("xrayArchiveSha256", "1");
     const result = await request<ClientRuntimeComponentsPlanDto>(`/client/runtime-components/plan?${query.toString()}`, {
       headers: {
         ...(input?.accessToken ? { Authorization: `Bearer ${input.accessToken}` } : {})
@@ -1223,7 +1226,24 @@ function normalizeRuntimeComponentsPlan(
     allowClientMirrorOverride: raw.components.some((item) => item.allowClientMirror),
     defaultMirrorPrefix:
       raw.components.find((item) => item.defaultMirrorPrefix)?.defaultMirrorPrefix ?? null,
-    components: raw.components.map((item) => ({
+    components: raw.components.map((item) => normalizeRuntimeComponentPlanItem(item, environment?.platform ?? raw.platform))
+  };
+}
+
+/**
+ * Xray 的 checksumSha256 是压缩包哈希（下载后、解压前校验），优先用 archiveSha256。
+ * 候选地址由后台把关：只有带压缩包哈希的版本才会下发内置公共镜像；没有哈希的旧式远程组件
+ * 只会带管理员早先保存的代理和服务器地址，这里原样保留，不能再过滤，否则只能走代理的部署会装不上内核。
+ */
+export function normalizeRuntimeComponentPlanItem(
+  item: ClientRuntimeComponentsPlanDto["components"][number],
+  platform: PlatformTarget
+): RuntimeComponentDownloadItem {
+  const checksumSha256 = item.kind === "xray"
+    ? normalizeSha256Hex(item.archiveSha256) ?? normalizeSha256Hex(item.expectedHash)
+    : normalizeSha256Hex(item.expectedHash);
+  const candidates = item.candidates;
+  return {
       id: item.id,
       revision: item.updatedAt ?? null,
       versionLabel: item.versionLabel ?? null,
@@ -1233,8 +1253,8 @@ function normalizeRuntimeComponentsPlan(
       fileSizeBytes: readNumber(item.fileSizeBytes),
       sourceFormat: resolveRuntimeComponentSourceFormat(item),
       archiveEntryName: resolveRuntimeComponentArchiveEntryName(item),
-      checksumSha256: normalizeSha256Hex(item.expectedHash),
-      candidates: item.candidates.map((candidate) => ({
+      checksumSha256,
+      candidates: candidates.map((candidate) => ({
         label: candidate.label,
         url: resolvePublicUrl(candidate.url) ?? candidate.url,
         source:
@@ -1244,9 +1264,8 @@ function normalizeRuntimeComponentsPlan(
               ? "server_mirror"
               : "origin"
       })),
-      selectedUrl: resolvePublicUrl(item.resolvedUrl),
-      displayName: runtimeComponentDisplayName(item.kind, environment?.platform ?? raw.platform)
-    }))
+      selectedUrl: resolvePublicUrl(candidates[0]?.url ?? item.resolvedUrl),
+      displayName: runtimeComponentDisplayName(item.kind, platform)
   };
 }
 

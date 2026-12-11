@@ -2,6 +2,7 @@ import type { RuntimeAssetsUiState } from "../lib/runtimeComponents";
 import { downloadProgressPresentation } from "../lib/downloadProgressPresentation";
 import { describeRuntimeAssetsFailure } from "../lib/userFacingErrors";
 import { DownloadProgressPanel } from "./DownloadProgressPanel";
+import { describeDownloadRoute } from "../lib/downloadRoute";
 
 type Props = { onResetLegacyMirror?: (()=>void)|null; state: RuntimeAssetsUiState; onRetry?: (()=>void)|null; onCancel?: (()=>void)|null };
 export function RuntimeAssetsBanner({state,onRetry,onCancel,onResetLegacyMirror}: Props) {
@@ -16,5 +17,6 @@ export function RuntimeAssetsBanner({state,onRetry,onCancel,onResetLegacyMirror}
     onCancel={state.phase === "checking" || state.phase === "downloading" ? onCancel : null}
     action={failed && onRetry ? {label:"重新下载",onClick:onRetry} : null}
     errorCode={failed && !view.cancelled ? state.errorCode : null}
+    route={state.phase === "downloading" || failed ? describeDownloadRoute(state.sourceUrl) : null}
     details={[state.fileName,failureText ?? (state.errorMessage||state.message),state.blocking&&state.phase!=="completed"?"组件准备完成后可连接。":null].filter((line):line is string=>Boolean(line))}/>
 }

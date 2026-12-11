@@ -22,6 +22,8 @@ function serviceWith(config: Partial<EffectiveDownloadMirrorConfig>) {
       defaultMirrorPrefix: "https://ghfast.top/",
       allowClientMirror: true,
       useMirrorForSystemUpdate: true,
+      systemUpdateMirrorPrefix: "https://ghfast.top/",
+      legacyMirrorPrefix: "https://ghfast.top/",
       updatedAt: null,
       ...config
     })
@@ -44,7 +46,7 @@ assert.doesNotMatch(
 );
 assert.match(
   componentsSource,
-  /const defaultMirrorPrefix = isRemoteHttp \? globalMirror\.defaultMirrorPrefix : null;/,
+  /const defaultMirrorPrefix = isRemoteHttp \? globalMirror\.legacyMirrorPrefix : null;/,
   "clients must keep receiving the configured mirror prefix"
 );
 
@@ -60,7 +62,7 @@ async function main() {
     "the server must fetch its own updates direct once the flag is off"
   );
   assert.equal(
-    await serviceWith({ useMirrorForSystemUpdate: false, defaultMirrorPrefix: null }).resolveMirrorPrefix(),
+    await serviceWith({ useMirrorForSystemUpdate: false, systemUpdateMirrorPrefix: null }).resolveMirrorPrefix(),
     null,
     "no prefix configured is still no prefix"
   );
@@ -83,6 +85,21 @@ async function main() {
     "a config stored before the flag existed must keep routing self-updates through the mirror"
   );
   assert.equal(effective.allowClientMirror, false, "unrelated stored fields must survive the upgrade");
+  assert.equal(effective.systemUpdateMirrorPrefix, "https://ghfast.top/", "后台自更新沿用以前保存的自定义镜像");
+  assert.equal(effective.legacyMirrorPrefix, "https://ghfast.top/", "非 GitHub 的旧式远程下载沿用以前保存的自定义镜像");
+  assert.equal(effective.defaultMirrorPrefix?.split("\n").length, 5, "客户端固定使用内置镜像");
+
+  // 保存开关不能把以前保存的自定义镜像（后台自更新还在用）抹掉。
+  let written: Record<string, unknown> | null = null;
+  const saving = new Ctor({
+    systemSetting: {
+      findUnique: async () => ({ value: { defaultMirrorPrefix: "https://custom.example/", allowClientMirror: true }, updatedAt: new Date(0) }),
+      upsert: async (input: { update: { value: Record<string, unknown> } }) => { written = input.update.value; return { updatedAt: new Date(1) }; }
+    }
+  } as never);
+  const savedConfig = await saving.updateAdminConfig({ useMirrorForSystemUpdate: false, defaultMirrorPrefix: "https://ignored.example/" });
+  assert.deepEqual(written, { defaultMirrorPrefix: "https://custom.example/", allowClientMirror: true, useMirrorForSystemUpdate: false });
+  assert.equal(savedConfig.allowClientMirror, false);
 
   // The admin input must accept the flag; an unvalidated field would be dropped
   // silently by the global whitelisting pipe and the switch would never save.

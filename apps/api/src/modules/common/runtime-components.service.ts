@@ -31,7 +31,7 @@ import { moveUploadedFile } from "./upload-file.utils";
 import { fetchPublicHttpUrl } from "./remote-url.utils";
 import { AdminRuntimeEventsService } from "./admin-runtime-events.service";
 import { DownloadMirrorService } from "./download-mirror.service";
-import { DEFAULT_GITHUB_MIRROR_PREFIXES, buildGithubMirroredCandidates } from "./github-mirror";
+import { DEFAULT_GITHUB_MIRROR_PREFIXES, buildGithubMirroredCandidates, builtInMirrorsWithSavedFallback } from "./github-mirror";
 export { DEFAULT_GITHUB_MIRROR_PREFIXES, buildGithubMirroredCandidates } from "./github-mirror";
 import { resolveGithubLatestReleaseAsset } from "./github-latest-release";
 
@@ -505,15 +505,26 @@ export class RuntimeComponentsService {
         const originUrl = row.source === "uploaded" && !("runtimeVersionLabel" in row) ? buildRuntimeComponentDownloadUrl(row.id, row.fileHash) : latestAsset?.originUrl ?? row.originUrl.trim();
         const fileName = latestAsset?.fileName ?? row.fileName;
         const isRemoteHttp = row.source !== "uploaded" && isHttpUrl(originUrl);
-        const defaultMirrorPrefix = isRemoteHttp ? globalMirror.defaultMirrorPrefix : null;
+        // 旧式远程组件（非版本管理）保持本 PR 之前的行为：套管理员以前保存的自定义镜像（没有就只给原地址）。
+        // 内置公共镜像从不用于这条路径；客户端以前保存的自定义镜像也照旧生效（含 Xray），
+        // 有的用户只能经自己的代理访问这些远程地址。
+        const defaultMirrorPrefix = isRemoteHttp ? globalMirror.legacyMirrorPrefix : null;
         const allowClientMirror = isRemoteHttp ? globalMirror.allowClientMirror : false;
         const clientMirrorPrefix = allowClientMirror ? normalizeMirrorPrefixList(input.clientMirrorPrefix) : null;
-        const githubAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;
+        const pinnedAssetUrl = (row as typeof row & { githubAssetUrl?: string }).githubAssetUrl;
+        // Xray 的压缩包只有在客户端声明会先校验压缩包哈希、且服务器副本有哈希时才交给公共镜像；
+        // 旧客户端不校验 Xray 压缩包，对它们仍只给服务器副本。
+        const xrayArchiveSha256 =
+          row.kind === "xray" && pinnedAssetUrl && input.xrayArchiveSha256 && row.source === "uploaded"
+            ? normalizeSha256Hex(row.fileHash)
+            : null;
+        const githubAssetUrl = row.kind === "xray" ? (xrayArchiveSha256 ? pinnedAssetUrl : undefined) : pinnedAssetUrl;
         const candidates = githubAssetUrl
           ? buildGithubMirroredCandidates({
               githubAssetUrl,
               serverCopyUrl: originUrl,
-              mirrorPrefixes: globalMirror.defaultMirrorPrefix ?? DEFAULT_GITHUB_MIRROR_PREFIXES
+              // 内置镜像优先，管理员以前保存的自定义代理接在后面（只能经代理访问 GitHub 的部署仍能下载）。
+              mirrorPrefixes: builtInMirrorsWithSavedFallback(DEFAULT_GITHUB_MIRROR_PREFIXES, globalMirror.legacyMirrorPrefix)
             })
           : isRemoteHttp
           ? buildRuntimeComponentDownloadCandidates({
@@ -544,6 +555,7 @@ export class RuntimeComponentsService {
             archiveEntryName: row.archiveEntryName
           }),
           expectedHash,
+          ...(xrayArchiveSha256 ? { archiveSha256: xrayArchiveSha256 } : {}),
           versionLabel: (row as typeof row & { runtimeVersionLabel?: string }).runtimeVersionLabel ?? latestAsset?.versionLabel ?? null,
           updatedAt: latestAsset?.revision
             ?? (row.updatedAt instanceof Date ? row.updatedAt.toISOString() : new Date(0).toISOString()),

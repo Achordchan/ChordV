@@ -85,6 +85,8 @@ export type RuntimeAssetsUiState = {
   errorCode: RuntimeDownloadFailureReason | null;
   errorMessage: string | null;
   blocking: boolean;
+  /** 当前组件正在从哪个地址下载（镜像 / GitHub / 官方服务器），用于展示线路。 */
+  sourceUrl?: string | null;
 };
 
 export function createIdleRuntimeAssetsState(): RuntimeAssetsUiState {

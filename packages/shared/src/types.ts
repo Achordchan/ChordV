@@ -347,6 +347,12 @@ export interface ClientRuntimeComponentPlanItemDto {
   fileSizeBytes?: string | null;
   archiveEntryName?: string | null;
   expectedHash?: string | null;
+  /**
+   * SHA-256 of the downloadable Xray archive (not of the extracted executable, which
+   * is what expectedHash would be checked against). Only sent to clients that asked
+   * for it with xrayArchiveSha256; only then may Xray candidates include public mirrors.
+   */
+  archiveSha256?: string | null;
   versionLabel?: string | null;
   updatedAt: string;
   allowClientMirror: boolean;
@@ -1588,6 +1594,8 @@ export interface ClientRuntimeComponentsPlanInputDto {
   platform: PlatformTarget;
   architecture: RuntimeComponentArchitecture;
   clientMirrorPrefix?: string | null;
+  /** The client verifies the Xray archive against archiveSha256 before extracting it. */
+  xrayArchiveSha256?: boolean;
 }
 
 export interface ClientRuntimeComponentFailureReportInputDto {

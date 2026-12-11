@@ -23,6 +23,7 @@ assert.doesNotMatch(runtimeHook,/mirrorPrefixStorageKey/);
 const panel = readFileSync(new URL("../src/components/DownloadProgressPanel.tsx",import.meta.url),"utf8");
 assert.match(panel,/failed && onResetLegacyMirror/);
 assert.match(panel,/清除旧下载镜像/);
+assert.match(panel,/线路：\{route\}/,"下载进度显示当前线路");
 const launcher = readFileSync(new URL("../../../start-app.sh",import.meta.url),"utf8");
 assert.match(launcher,/export VITE_CHORDV_LOCAL_PREVIEW=1/);
 console.log("unified installer verification state, legacy progress removal and native preview gate passed");

@@ -32,11 +32,11 @@ export function NetworkSettingsModal({ opened, onClose }: { opened: boolean; onC
         if (id !== epoch.current) return;
         setSite(result); setAliases(result.legacyOrigins.join("\n"));
       } else {
-        const result = await updateAdminDownloadMirrorConfig({defaultMirrorPrefix:mirror.defaultMirrorPrefix,allowClientMirror:mirror.allowClientMirror,useMirrorForSystemUpdate:mirror.useMirrorForSystemUpdate});
+        const result = await updateAdminDownloadMirrorConfig({useMirrorForSystemUpdate:mirror.useMirrorForSystemUpdate});
         if (id !== epoch.current) return;
         setMirror(result);
       }
-      notifications.show({color:"teal",message:target === "site" ? "站点地址已保存" : "全局镜像已保存"});
+      notifications.show({color:"teal",message:target === "site" ? "站点地址已保存" : "后台自更新设置已保存"});
     } catch (reason) { if (id === epoch.current) setError(readError(reason,"保存失败，请重新读取确认当前配置")); }
     finally { busy.current=false; if(id===epoch.current)setSaving(false); }
   };
@@ -48,11 +48,11 @@ export function NetworkSettingsModal({ opened, onClose }: { opened: boolean; onC
         <TextInput label="客户端主站点地址" description="例如 https://v.achord.cn" value={site.primaryOrigin} disabled={saving} onChange={e=>setSite({...site,primaryOrigin:e.currentTarget.value})}/>
         <Textarea label="迁移期间保留的旧地址" description="每行一个完整 HTTPS 地址；用于地址发现和跨域兼容。" value={aliases} disabled={saving} onChange={e=>setAliases(e.currentTarget.value)} autosize minRows={2}/>
         <Group justify="flex-end"><Button loading={saving} onClick={()=>void save("site")}>保存站点地址</Button></Group>
-        <details><summary>兼容设置：旧外链与后台更新镜像</summary><Stack gap="md" mt="md">
-        <Textarea label="全局下载镜像" description="GEO 数据和从 GitHub 获取的安装包，由客户端经这些镜像下载（客户端会测速选最快的，留空则用内置公共镜像）；也用于旧外链及后台自更新。每行一个镜像前缀。" autosize minRows={2} value={mirror.defaultMirrorPrefix??""} disabled={saving} onChange={e=>setMirror({...mirror,defaultMirrorPrefix:e.currentTarget.value||null})}/>
-        <Switch label="允许客户端自定义镜像" checked={mirror.allowClientMirror} disabled={saving} onChange={e=>setMirror({...mirror,allowClientMirror:e.currentTarget.checked})}/>
+        <details><summary>下载线路</summary><Stack gap="md" mt="md">
+        <Text size="sm" c="dimmed">客户端更新、Xray 内核和 GEO 数据统一从 GitHub 经下面的内置加速镜像下载，客户端测速后选最快的线路；镜像全部失败时才回到本站服务器兜底。镜像列表内置在程序里，不需要配置。</Text>
+        <Text size="sm" component="ul" style={{margin:0,paddingLeft:20}}>{(mirror.defaultMirrorPrefix ?? "").split("\n").filter(Boolean).map(prefix=><li key={prefix}>{prefix}</li>)}</Text>
         <Switch label="后台自更新也使用镜像" checked={mirror.useMirrorForSystemUpdate} disabled={saving} onChange={e=>setMirror({...mirror,useMirrorForSystemUpdate:e.currentTarget.checked})}/>
-        <Group justify="flex-end"><Button loading={saving} onClick={()=>void save("mirror")}>保存镜像</Button></Group></Stack></details>
+        <Group justify="flex-end"><Button loading={saving} onClick={()=>void save("mirror")}>保存</Button></Group></Stack></details>
       </> : null}
     </Stack>
   </Modal>;

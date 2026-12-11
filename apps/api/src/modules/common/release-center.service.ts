@@ -24,7 +24,7 @@ import type {
 import { ClientEventsPublisher } from "./client-events.publisher";
 import { AdminRuntimeEventsService } from "./admin-runtime-events.service";
 import { PrismaService } from "./prisma.service";
-import { githubMirrorDownloadUrls, pinnedGithubReleaseAssetUrl } from "./github-mirror";
+import { builtInMirrorsWithSavedFallback, githubMirrorDownloadUrls, pinnedGithubReleaseAssetUrl } from "./github-mirror";
 import { DownloadMirrorService } from "./download-mirror.service";
 import { throwLocalReadAsServiceUnavailable, throwLocalSaveAsServiceUnavailable } from "./prisma-error.utils";
 import {
@@ -172,15 +172,21 @@ export class ReleaseCenterService {
     private readonly files: FileMaintenanceService) {}
 
   /**
-   * 从 GitHub Release 获取的安装包，同时下发加速镜像地址。客户端仍会校验大小与 SHA256，
-   * Windows 还要过更新签名，所以镜像只影响速度，不影响装到什么。
+   * 来自 GitHub Release 的安装包（远程获取后存了服务器副本，或直接登记的 GitHub 外链）都下发内置加速镜像地址，
+   * 客户端测速选最快的。客户端仍会校验大小与 SHA256，Windows 还要过更新签名，所以镜像只影响速度，不影响装到什么。
    */
-  private async installerMirrorDownloadUrls(artifact: { source: string; sourceUrl?: string | null; fileHash?: string | null }) {
-    const githubAssetUrl = artifact.source === "uploaded" && artifact.fileHash ? pinnedGithubReleaseAssetUrl(artifact.sourceUrl) : null;
+  private async installerMirrorDownloadUrls(artifact: { source: string; sourceUrl?: string | null; downloadUrl?: string | null; originDownloadUrl?: string | null; fileHash?: string | null }) {
+    const githubAssetUrl = !artifact.fileHash
+      ? null
+      : artifact.source === "uploaded"
+        ? pinnedGithubReleaseAssetUrl(artifact.sourceUrl)
+        : artifact.source === "external"
+          ? pinnedGithubReleaseAssetUrl(artifact.originDownloadUrl ?? artifact.downloadUrl)
+          : null;
     if (!githubAssetUrl) return {};
     try {
       const mirror = await this.downloadMirrorService.getEffectiveConfig();
-      return { mirrorDownloadUrls: githubMirrorDownloadUrls(githubAssetUrl, mirror.defaultMirrorPrefix) };
+      return { mirrorDownloadUrls: githubMirrorDownloadUrls(githubAssetUrl, builtInMirrorsWithSavedFallback(mirror.defaultMirrorPrefix, mirror.legacyMirrorPrefix)) };
     } catch {
       return { mirrorDownloadUrls: githubMirrorDownloadUrls(githubAssetUrl, null) };
     }
@@ -1386,14 +1392,14 @@ export class ReleaseCenterService {
       try {
         assertReleaseArtifactClientUsable(artifact, platform);
         await this.assertStoredReleaseArtifactReadable(artifact);
-        const resolvedArtifact = resolveReleaseArtifactForClient(artifact, clientMirrorPrefix ?? null, { defaultMirrorPrefix: globalMirror.defaultMirrorPrefix, allowClientMirror: globalMirror.allowClientMirror });
+        const resolvedArtifact = resolveReleaseArtifactForClient(artifact, clientMirrorPrefix ?? null, { defaultMirrorPrefix: releaseArtifactMirrorPrefix(artifact, globalMirror), allowClientMirror: globalMirror.allowClientMirror });
         return resolvedArtifact;
       } catch {
         if (clientMirrorPrefix?.trim()) {
           try {
             assertReleaseArtifactClientUsable(artifact, platform);
             await this.assertStoredReleaseArtifactReadable(artifact);
-            const resolvedArtifact = resolveReleaseArtifactForClient(artifact, null, { defaultMirrorPrefix: globalMirror.defaultMirrorPrefix, allowClientMirror: globalMirror.allowClientMirror });
+            const resolvedArtifact = resolveReleaseArtifactForClient(artifact, null, { defaultMirrorPrefix: releaseArtifactMirrorPrefix(artifact, globalMirror), allowClientMirror: globalMirror.allowClientMirror });
             return resolvedArtifact;
           } catch {
           }
@@ -1818,4 +1824,20 @@ function mergeReleaseFallbackArtifacts(
     }
     return left.createdAt.getTime() - right.createdAt.getTime();
   });
+}
+
+/**
+ * 单一下载地址（旧客户端只用 downloadUrl）的镜像前缀：管理员以前保存过镜像就照旧用它，与本 PR 之前一致，
+ * 只能经那个代理下载的用户不会被换成公共镜像。没保存过时，固定标签且登记了 SHA256 的 GitHub 外链才套
+ * 内置公共镜像（公共镜像是第三方，客户端必须能按哈希校验）；其他外链（含 releases/latest）保持原地址。
+ * 新客户端另有 mirrorDownloadUrls（内置镜像在前、保存的代理在后），测速后选最快的。
+ */
+export function releaseArtifactMirrorPrefix(
+  artifact: { downloadUrl?: string | null; fileHash?: string | null },
+  mirror: { defaultMirrorPrefix: string | null; legacyMirrorPrefix: string | null }
+) {
+  if (mirror.legacyMirrorPrefix) return mirror.legacyMirrorPrefix;
+  return pinnedGithubReleaseAssetUrl(artifact.downloadUrl) && artifact.fileHash?.trim()
+    ? mirror.defaultMirrorPrefix
+    : null;
 }

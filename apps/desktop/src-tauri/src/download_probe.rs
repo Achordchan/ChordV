@@ -168,12 +168,14 @@ pub fn mirror_urls_from_json(value: &serde_json::Value) -> Vec<String> {
 /// copy when nothing answered. Mirrors are only offered for payloads whose
 /// integrity is checked afterwards (size + SHA256, plus the updater signature
 /// on Windows), so the choice affects speed, never what gets installed.
+/// The server copy is only the last-resort fallback: it is never measured against
+/// the mirrors, so a fast server never wins while any mirror or GitHub works.
 pub async fn pick_fastest_url(mirrors: Vec<String>, server: Url) -> Url {
-    if mirrors.is_empty() {
+    let server_text = server.to_string();
+    let urls: Vec<String> = mirrors.into_iter().filter(|url| *url != server_text).collect();
+    if urls.is_empty() {
         return server;
     }
-    let mut urls = mirrors;
-    urls.push(server.to_string());
     let Ok(results) = probe_download_candidates(urls).await else {
         return server;
     };

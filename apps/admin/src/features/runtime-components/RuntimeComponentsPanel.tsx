@@ -578,7 +578,7 @@ function RuntimeComponentSlotCard(props: RuntimeComponentSlotCardProps) {
                           </Text>
                           {record.source !== "uploaded" ? (
                             <Text size="xs" c="dimmed">
-                              全局镜像 {mirrorCount > 0 ? `${mirrorCount} 个` : "未配置"}
+                              内置镜像 {mirrorCount > 0 ? `${mirrorCount} 个` : "未配置"}
                             </Text>
                           ) : null}
                           {validation ? (
