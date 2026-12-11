@@ -1200,7 +1200,7 @@ export class SystemUpdateService implements OnModuleInit, OnModuleDestroy {
   private async resolveMirrorPrefix(): Promise<string | null> {
     try {
       const config = await this.downloadMirrorService.getEffectiveConfig();
-      return config.useMirrorForSystemUpdate ? config.defaultMirrorPrefix : null;
+      return config.useMirrorForSystemUpdate ? config.systemUpdateMirrorPrefix : null;
     } catch (error) {
       this.logger.warn(`Unable to read download mirror config: ${this.describeError(error)}`);
       return null;

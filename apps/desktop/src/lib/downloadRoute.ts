@@ -16,8 +16,17 @@ export function describeDownloadRoute(url: string | null | undefined): string | 
     return "GitHub 直连";
   }
   // 公共加速镜像的地址形如 https://镜像域名/https://github.com/...
-  if (/\/https?:\/\/(?:www\.)?github\.com\//i.test(parsed.pathname + parsed.search) || /github\.com/i.test(decodeURIComponent(parsed.pathname))) {
+  if (/\/https?:\/\/(?:www\.)?github\.com\//i.test(parsed.pathname + parsed.search) || /github\.com/i.test(safeDecode(parsed.pathname))) {
     return `加速镜像 ${host}`;
   }
   return "官方服务器（兜底）";
+}
+
+/** 路径里可能有不合法的百分号转义（如 100%.zip），展示用的解析不能因此抛错。 */
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }

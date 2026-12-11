@@ -32,6 +32,11 @@ export type EffectiveDownloadMirrorConfig = {
    * genuinely cannot reach the origin.
    */
   useMirrorForSystemUpdate: boolean;
+  /**
+   * 后台自更新用的镜像：沿用以前保存的自定义镜像（有的部署只能经它取到发布包），没有则用内置镜像。
+   * 客户端下载不再读它，只用 defaultMirrorPrefix（固定为内置镜像）。
+   */
+  systemUpdateMirrorPrefix: string | null;
   updatedAt: Date | null;
 };
 
@@ -53,25 +58,27 @@ export class DownloadMirrorService {
 
   /**
    * 下载镜像统一用内置的公共 GitHub 加速镜像（DEFAULT_GITHUB_MIRROR_PREFIXES），后台不再提供编辑，
-   * 客户端也不再允许自定义镜像。这里只保存“后台自更新是否也走镜像”这一个开关；旧请求带来的
-   * defaultMirrorPrefix / allowClientMirror 一律忽略。
+   * 客户端也不再允许自定义镜像。这里只改“后台自更新是否也走镜像”这一个开关；旧请求带来的
+   * defaultMirrorPrefix / allowClientMirror 一律忽略，已保存的值原样保留（后台自更新仍用保存的镜像）。
    */
   async updateAdminConfig(input: UpdateAdminDownloadMirrorConfigInputDto): Promise<AdminDownloadMirrorConfigDto> {
     const current = await this.loadEffectiveConfig();
+    const stored = await this.readStoredConfig();
     const nextUseForSystemUpdate =
       input.useMirrorForSystemUpdate !== undefined
         ? Boolean(input.useMirrorForSystemUpdate)
         : current.useMirrorForSystemUpdate;
+    const nextValue = { ...stored, useMirrorForSystemUpdate: nextUseForSystemUpdate };
 
     try {
       const saved = await this.prisma.systemSetting.upsert({
         where: { key: DOWNLOAD_MIRROR_SETTING_KEY },
         create: {
           key: DOWNLOAD_MIRROR_SETTING_KEY,
-          value: { useMirrorForSystemUpdate: nextUseForSystemUpdate }
+          value: nextValue
         },
         update: {
-          value: { useMirrorForSystemUpdate: nextUseForSystemUpdate }
+          value: nextValue
         }
       });
       return {
@@ -89,6 +96,16 @@ export class DownloadMirrorService {
     return this.loadEffectiveConfig();
   }
 
+  private async readStoredConfig(): Promise<StoredDownloadMirrorConfig> {
+    try {
+      const row = await this.prisma.systemSetting.findUnique({ where: { key: DOWNLOAD_MIRROR_SETTING_KEY } });
+      const value = row?.value;
+      return value && typeof value === "object" && !Array.isArray(value) ? (value as StoredDownloadMirrorConfig) : {};
+    } catch (error) {
+      throwLocalReadAsServiceUnavailable(error, "读取加速镜像配置失败。");
+    }
+  }
+
   private async loadEffectiveConfig(): Promise<EffectiveDownloadMirrorConfig> {
     try {
       const row = await this.prisma.systemSetting.findUnique({
@@ -102,6 +119,7 @@ export class DownloadMirrorService {
         // Absent means "written before this flag existed", which must keep the old
         // behaviour rather than silently changing where a server fetches updates.
         useMirrorForSystemUpdate: value.useMirrorForSystemUpdate !== false,
+        systemUpdateMirrorPrefix: normalizeMirrorPrefixList(value.defaultMirrorPrefix) ?? DEFAULT_GITHUB_MIRROR_PREFIXES,
         updatedAt: row?.updatedAt ?? null
       };
     } catch (error) {
@@ -113,6 +131,7 @@ export class DownloadMirrorService {
           defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
           allowClientMirror: false,
           useMirrorForSystemUpdate: true,
+          systemUpdateMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
           updatedAt: null
         };
       }
@@ -120,6 +139,7 @@ export class DownloadMirrorService {
         defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
         allowClientMirror: false,
         useMirrorForSystemUpdate: true,
+        systemUpdateMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
         updatedAt: null
       };
     }

@@ -178,13 +178,15 @@ async function downloadComponentWithFallback(
   shouldCancel?: () => boolean,
   onAttempt?: (url: string) => void
 ) {
-  const candidateUrls = component.candidates
-    .map((candidate) => candidate.url)
-    .filter((value, index, list): value is string => Boolean(value) && list.indexOf(value) === index);
+  const unique = (urls: string[]) => urls.filter((value, index, list) => Boolean(value) && list.indexOf(value) === index);
+  // 官方服务器副本（origin）只做最后兜底：不参与测速排序，镜像和 GitHub 全部失败后才用它。
+  const serverUrls = unique(component.candidates.filter((candidate) => candidate.source === "origin").map((candidate) => candidate.url));
+  const mirrorUrls = unique(component.candidates.filter((candidate) => candidate.source !== "origin").map((candidate) => candidate.url))
+    .filter((url) => !serverUrls.includes(url));
   // A mirror the user typed in is an explicit choice: try it first, measure the rest.
   const userMirror = preferred?.source === "client_override" ? preferred.url : null;
-  const ranked = await orderCandidateUrls(candidateUrls.filter((url) => url !== userMirror));
-  const urls = userMirror ? [userMirror, ...ranked] : ranked;
+  const ranked = await orderCandidateUrls(mirrorUrls.filter((url) => url !== userMirror));
+  const urls = unique([...(userMirror ? [userMirror] : []), ...ranked, ...serverUrls]);
 
   if (urls.length === 0) {
     throw new Error(`${component.displayName} 没有可用下载地址`);
