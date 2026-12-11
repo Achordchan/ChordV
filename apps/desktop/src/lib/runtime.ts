@@ -76,6 +76,8 @@ export type DesktopUpdateDownloadProgress = {
   totalBytes: number | null;
   localPath: string | null;
   message: string | null;
+  /** 本次安装包实际下载自哪个地址，用于向客户展示线路。 */
+  sourceUrl: string | null;
 };
 
 export type DesktopInstallerDownloadResult = {
@@ -95,6 +97,8 @@ type DesktopUpdateDownloadProgressPayload = {
   localPath?: string | null;
   local_path?: string | null;
   message?: string | null;
+  sourceUrl?: string | null;
+  source_url?: string | null;
 };
 
 export type DesktopRuntimeEnvironment = {
@@ -518,7 +522,8 @@ function normalizeDesktopUpdateDownloadProgress(
     downloadedBytes: readRuntimeProgressNumber(payload.downloadedBytes, payload.downloaded_bytes),
     totalBytes: readRuntimeProgressNullableNumber(payload.totalBytes, payload.total_bytes),
     localPath: readRuntimeProgressString(payload.localPath) ?? readRuntimeProgressString(payload.local_path),
-    message: readRuntimeProgressString(payload.message)
+    message: readRuntimeProgressString(payload.message),
+    sourceUrl: readRuntimeProgressString(payload.sourceUrl) ?? readRuntimeProgressString(payload.source_url)
   };
 }
 

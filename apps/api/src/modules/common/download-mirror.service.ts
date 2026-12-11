@@ -1,10 +1,11 @@
-﻿import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+﻿import { Injectable, Logger } from "@nestjs/common";
 import type {
   AdminDownloadMirrorConfigDto,
   UpdateAdminDownloadMirrorConfigInputDto
 } from "@chordv/shared";
 import { PrismaService } from "./prisma.service";
 import { throwLocalReadAsServiceUnavailable, throwLocalSaveAsServiceUnavailable } from "./prisma-error.utils";
+import { DEFAULT_GITHUB_MIRROR_PREFIXES } from "./github-mirror";
 
 export const DOWNLOAD_MIRROR_SETTING_KEY = "download-mirror";
 
@@ -50,58 +51,32 @@ export class DownloadMirrorService {
     };
   }
 
+  /**
+   * 下载镜像统一用内置的公共 GitHub 加速镜像（DEFAULT_GITHUB_MIRROR_PREFIXES），后台不再提供编辑，
+   * 客户端也不再允许自定义镜像。这里只保存“后台自更新是否也走镜像”这一个开关；旧请求带来的
+   * defaultMirrorPrefix / allowClientMirror 一律忽略。
+   */
   async updateAdminConfig(input: UpdateAdminDownloadMirrorConfigInputDto): Promise<AdminDownloadMirrorConfigDto> {
     const current = await this.loadEffectiveConfig();
-    const nextPrefix =
-      input.defaultMirrorPrefix !== undefined
-        ? normalizeMirrorPrefixList(input.defaultMirrorPrefix)
-        : current.defaultMirrorPrefix;
-    const nextAllow =
-      input.allowClientMirror !== undefined ? Boolean(input.allowClientMirror) : current.allowClientMirror;
     const nextUseForSystemUpdate =
       input.useMirrorForSystemUpdate !== undefined
         ? Boolean(input.useMirrorForSystemUpdate)
         : current.useMirrorForSystemUpdate;
-
-    if (nextPrefix) {
-      for (const item of nextPrefix.split("\n")) {
-        const prefix = item.trim();
-        if (!prefix) continue;
-        if (prefix.includes("{url}")) {
-          const sample = prefix.replaceAll("{url}", "https://example.com/file.dat");
-          if (!/^https?:\/\//i.test(sample)) {
-            throw new BadRequestException("加速镜像模板必须生成有效的 http/https 地址。");
-          }
-          continue;
-        }
-        if (!/^https?:\/\//i.test(prefix)) {
-          throw new BadRequestException("加速镜像前缀必须是完整的 http/https 地址。");
-        }
-      }
-    }
 
     try {
       const saved = await this.prisma.systemSetting.upsert({
         where: { key: DOWNLOAD_MIRROR_SETTING_KEY },
         create: {
           key: DOWNLOAD_MIRROR_SETTING_KEY,
-          value: {
-            defaultMirrorPrefix: nextPrefix,
-            allowClientMirror: nextAllow,
-            useMirrorForSystemUpdate: nextUseForSystemUpdate
-          }
+          value: { useMirrorForSystemUpdate: nextUseForSystemUpdate }
         },
         update: {
-          value: {
-            defaultMirrorPrefix: nextPrefix,
-            allowClientMirror: nextAllow,
-            useMirrorForSystemUpdate: nextUseForSystemUpdate
-          }
+          value: { useMirrorForSystemUpdate: nextUseForSystemUpdate }
         }
       });
       return {
-        defaultMirrorPrefix: nextPrefix,
-        allowClientMirror: nextAllow,
+        defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+        allowClientMirror: false,
         useMirrorForSystemUpdate: nextUseForSystemUpdate,
         updatedAt: saved.updatedAt.toISOString()
       };
@@ -121,8 +96,9 @@ export class DownloadMirrorService {
       });
       const value = (row?.value ?? {}) as StoredDownloadMirrorConfig;
       return {
-        defaultMirrorPrefix: normalizeMirrorPrefixList(value.defaultMirrorPrefix),
-        allowClientMirror: value.allowClientMirror !== false,
+        // 以前保存的自定义镜像和“允许客户端自定义镜像”不再生效。
+        defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+        allowClientMirror: false,
         // Absent means "written before this flag existed", which must keep the old
         // behaviour rather than silently changing where a server fetches updates.
         useMirrorForSystemUpdate: value.useMirrorForSystemUpdate !== false,
@@ -134,15 +110,15 @@ export class DownloadMirrorService {
         throwLocalReadAsServiceUnavailable(error, "读取加速镜像配置失败。");
       } catch {
         return {
-          defaultMirrorPrefix: null,
-          allowClientMirror: true,
+          defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+          allowClientMirror: false,
           useMirrorForSystemUpdate: true,
           updatedAt: null
         };
       }
       return {
-        defaultMirrorPrefix: null,
-        allowClientMirror: true,
+        defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
+        allowClientMirror: false,
         useMirrorForSystemUpdate: true,
         updatedAt: null
       };

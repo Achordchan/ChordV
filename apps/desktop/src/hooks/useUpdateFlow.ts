@@ -492,6 +492,7 @@ export function useUpdateFlow(options: UseUpdateFlowOptions) {
         totalBytes: current.totalBytes,
         localPath: current.localPath,
         message: failure.message,
+        sourceUrl: current.sourceUrl ?? null,
         errorCode: failure.code
       }));
       options.showError?.(reason || failure.message, "update_download");

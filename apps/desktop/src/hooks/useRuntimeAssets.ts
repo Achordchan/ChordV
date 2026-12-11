@@ -175,7 +175,8 @@ async function orderCandidateUrls(urls: string[]) {
 async function downloadComponentWithFallback(
   component: RuntimeComponentDownloadItem,
   preferred: { url: string; source: RuntimeComponentDownloadCandidate["source"] } | null,
-  shouldCancel?: () => boolean
+  shouldCancel?: () => boolean,
+  onAttempt?: (url: string) => void
 ) {
   const candidateUrls = component.candidates
     .map((candidate) => candidate.url)
@@ -194,6 +195,7 @@ async function downloadComponentWithFallback(
       if (shouldCancel?.()) {
         throw new Error("runtime_component_error:download_cancelled:下载已取消");
       }
+      onAttempt?.(url);
       await downloadRuntimeComponent({ component, url, minBytesPerSecond });
     },
     (reason) => Boolean(shouldCancel?.()) || isRuntimeDownloadCancelled(reason)
@@ -205,6 +207,10 @@ export function useRuntimeAssets(options: UseRuntimeAssetsOptions) {
   const runtimeAssetsTaskRef = useRef<Promise<boolean> | null>(null);
   const cancelRequestedRef = useRef(false);
   const lastSummaryRef = useRef<RuntimeAssetsCheckSummary>(emptySummary());
+  // 每次换镜像/兜底重试都记下实际地址，下载进度上显示当前线路。
+  const rememberDownloadRoute = useCallback((url: string) => {
+    setRuntimeAssets((current) => ({ ...current, sourceUrl: url }));
+  }, []);
 
   useEffect(() => {
     if (options.platformTarget === "android" || options.platformTarget === "web") {
@@ -625,7 +631,7 @@ export function useRuntimeAssets(options: UseRuntimeAssetsOptions) {
                 blocking: ensureOptions.blockConnection
               });
               try {
-                await downloadComponentWithFallback(component, candidate, () => cancelRequestedRef.current);
+                await downloadComponentWithFallback(component, candidate, () => cancelRequestedRef.current, rememberDownloadRoute);
                 if (component.component === "xray") {
                   localInfos = await refreshLocalRuntimeInfos();
                   writeStoredXrayInstalledIdentity(
@@ -762,7 +768,7 @@ export function useRuntimeAssets(options: UseRuntimeAssetsOptions) {
                       blocking: ensureOptions.blockConnection
                     });
                     try {
-                      await downloadComponentWithFallback(component, candidate, () => cancelRequestedRef.current);
+                      await downloadComponentWithFallback(component, candidate, () => cancelRequestedRef.current, rememberDownloadRoute);
                       summary.updated.push(component.displayName);
                     } catch (reason) {
                       if (cancelRequestedRef.current || isRuntimeDownloadCancelled(reason)) {
@@ -888,7 +894,7 @@ export function useRuntimeAssets(options: UseRuntimeAssetsOptions) {
                       blocking: ensureOptions.blockConnection
                     });
                     try {
-                      await downloadComponentWithFallback(xrayItem, candidate, () => cancelRequestedRef.current);
+                      await downloadComponentWithFallback(xrayItem, candidate, () => cancelRequestedRef.current, rememberDownloadRoute);
                       localInfos = await refreshLocalRuntimeInfos();
                       summary.updated.push(xrayItem.displayName);
                       summary.current = false;

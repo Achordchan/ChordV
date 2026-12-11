@@ -63,9 +63,11 @@ async fn download_inner(app: &AppHandle, channel: &Channel<DesktopInstallerDownl
         None => format!("ChordV_{target_version}_x64-setup.exe"),
     };
     let path = ensure_installer_download_dir(app)?.join(&file_name);
+    let source_url = update.download_url.to_string();
     let progress = |phase: &str, bytes, message: &str| send_update_download_progress(app, channel, DesktopInstallerDownloadProgress {
         phase: phase.into(), file_name: Some(file_name.clone()), downloaded_bytes: bytes,
         total_bytes: Some(expected_size), local_path: None, message: Some(message.into()),
+        source_url: Some(source_url.clone()),
     });
     progress("preparing", 0, "正在准备签名安装包…");
     let mut downloaded = 0u64;

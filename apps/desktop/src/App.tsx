@@ -278,15 +278,11 @@ export function App() {
       }) => Promise<import("./hooks/useRuntimeAssets").RuntimeAssetsCheckSummary | null>)
     | null
   >(null);
-  // Only legacy mirror-eligible downloads consume this saved override.
-  const [runtimeMirrorPrefix, setRuntimeMirrorPrefix] = useState(() => {
-    try { return localStorage.getItem(RUNTIME_COMPONENT_MIRROR_PREFIX_KEY) ?? ""; } catch { return ""; }
-  });
-  const clearLegacyDownloadMirror = () => {
-    localStorage.removeItem(RUNTIME_COMPONENT_MIRROR_PREFIX_KEY);
-    setRuntimeMirrorPrefix("");
-    showToast({message:"旧下载镜像已清除，请重新下载。",tone:"success"});
-  };
+  // 下载线路统一由后台下发的内置镜像决定，客户端不再支持自定义镜像：清掉旧版本留下的设置。
+  const runtimeMirrorPrefix = "";
+  useEffect(() => {
+    try { localStorage.removeItem(RUNTIME_COMPONENT_MIRROR_PREFIX_KEY); } catch { /* storage unavailable */ }
+  }, []);
   const [updateChannel, setUpdateChannel] = useState<ReleaseChannel>(() => {
     try { return localStorage.getItem(UPDATE_CHANNEL_KEY) === "beta" ? "beta" : "stable"; } catch { return "stable"; }
   });
@@ -1726,8 +1722,8 @@ export function App() {
       {!windowTransitioning && ((runtimeAssets.phase !== "idle" && runtimeAssets.phase !== "ready") || (updateDownload.phase !== "idle" && !updateDialogOpened && !backgroundUpdateDownload)) ? (
         <div className="desktop-runtime-overlay" data-metering-notice={bootstrap?.subscription.meteringStatus === "degraded" && Boolean(bootstrap.subscription.meteringMessage) || undefined}>
           <div className="desktop-runtime-overlay__inner">
-            <RuntimeAssetsBanner onResetLegacyMirror={runtimeMirrorPrefix ? clearLegacyDownloadMirror : null} state={runtimeAssets} onRetry={handleRetryRuntimeAssets} onCancel={handleCancelRuntimeAssets}/>
-            {!updateDialogOpened && !backgroundUpdateDownload ? <ClientUpdateProgressPanel onResetLegacyMirror={runtimeMirrorPrefix ? clearLegacyDownloadMirror : null} state={updateDownload} version={effectiveUpdate?.latestVersion} onRetry={()=>void handleUpdateDownload()} onInstall={()=>void handleQuitForUpdate()}/> : null}
+            <RuntimeAssetsBanner state={runtimeAssets} onRetry={handleRetryRuntimeAssets} onCancel={handleCancelRuntimeAssets}/>
+            {!updateDialogOpened && !backgroundUpdateDownload ? <ClientUpdateProgressPanel state={updateDownload} version={effectiveUpdate?.latestVersion} onRetry={()=>void handleUpdateDownload()} onInstall={()=>void handleQuitForUpdate()}/> : null}
           </div>
         </div>
       ) : null}
@@ -2049,7 +2045,7 @@ export function App() {
           }
         }}
         progress={updateDownload.phase === "idle" ? null : (
-          <ClientUpdateProgressPanel onResetLegacyMirror={runtimeMirrorPrefix ? clearLegacyDownloadMirror : null} state={updateDownload} version={effectiveUpdate?.latestVersion} onRetry={()=>void handleUpdateDownload()} onInstall={forcedInstallCountdown !== null ? installForcedUpdateNow : ()=>void handleQuitForUpdate()}/>
+          <ClientUpdateProgressPanel state={updateDownload} version={effectiveUpdate?.latestVersion} onRetry={()=>void handleUpdateDownload()} onInstall={forcedInstallCountdown !== null ? installForcedUpdateNow : ()=>void handleQuitForUpdate()}/>
         )}
         primaryAction={effectiveUpdate?.downloadUrl ? (
           updateDownload.phase === "completed" ? (

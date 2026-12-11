@@ -10,6 +10,8 @@ export type UpdateDownloadState = {
   totalBytes: number | null;
   localPath: string | null;
   message: string | null;
+  /** 当前安装包来自哪个地址（镜像 / GitHub / 官方服务器），用于展示线路。 */
+  sourceUrl?: string | null;
   /** 失败时的稳定错误码，只作为「错误编号」次要展示。 */
   errorCode?: string | null;
 };
@@ -371,7 +373,8 @@ export function normalizeUpdateDownloadProgress(
     downloadedBytes: mergeKnownDownloadedBytes(current.downloadedBytes, progress.downloadedBytes, totalBytes, progress.phase),
     totalBytes,
     localPath: progress.localPath ?? current.localPath,
-    message: progress.message ?? current.message
+    message: progress.message ?? current.message,
+    sourceUrl: progress.sourceUrl ?? current.sourceUrl ?? null
   };
 }
 

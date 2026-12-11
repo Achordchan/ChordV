@@ -21,7 +21,13 @@ async function main() {
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "uploaded", sourceUrl: dmg, fileHash: "a".repeat(64) }), { mirrorDownloadUrls: [`https://m.example/${dmg}`, dmg] });
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "uploaded", sourceUrl: dmg, fileHash: null }), {}, "没有哈希的安装包不能走镜像");
   assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "uploaded", sourceUrl: null, fileHash: "a".repeat(64) }), {}, "手动上传的安装包没有 GitHub 来源");
-  assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", sourceUrl: dmg, fileHash: "a".repeat(64) }), {});
+  assert.deepEqual(
+    await service.installerMirrorDownloadUrls({ source: "external", downloadUrl: `https://m.example/${dmg}`, originDownloadUrl: dmg, fileHash: "a".repeat(64) }),
+    { mirrorDownloadUrls: [`https://m.example/${dmg}`, dmg] },
+    "GitHub 外链安装包同样下发镜像候选"
+  );
+  assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: dmg, fileHash: null }), {}, "没有哈希的外链不能走镜像");
+  assert.deepEqual(await service.installerMirrorDownloadUrls({ source: "external", originDownloadUrl: "https://cdn.example/x.dmg", fileHash: "a".repeat(64) }), {}, "非 GitHub 外链不套镜像");
   console.log("github mirror regression passed");
 }
 

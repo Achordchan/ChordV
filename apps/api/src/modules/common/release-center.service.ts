@@ -172,11 +172,17 @@ export class ReleaseCenterService {
     private readonly files: FileMaintenanceService) {}
 
   /**
-   * 从 GitHub Release 获取的安装包，同时下发加速镜像地址。客户端仍会校验大小与 SHA256，
-   * Windows 还要过更新签名，所以镜像只影响速度，不影响装到什么。
+   * 来自 GitHub Release 的安装包（远程获取后存了服务器副本，或直接登记的 GitHub 外链）都下发内置加速镜像地址，
+   * 客户端测速选最快的。客户端仍会校验大小与 SHA256，Windows 还要过更新签名，所以镜像只影响速度，不影响装到什么。
    */
-  private async installerMirrorDownloadUrls(artifact: { source: string; sourceUrl?: string | null; fileHash?: string | null }) {
-    const githubAssetUrl = artifact.source === "uploaded" && artifact.fileHash ? pinnedGithubReleaseAssetUrl(artifact.sourceUrl) : null;
+  private async installerMirrorDownloadUrls(artifact: { source: string; sourceUrl?: string | null; downloadUrl?: string | null; originDownloadUrl?: string | null; fileHash?: string | null }) {
+    const githubAssetUrl = !artifact.fileHash
+      ? null
+      : artifact.source === "uploaded"
+        ? pinnedGithubReleaseAssetUrl(artifact.sourceUrl)
+        : artifact.source === "external"
+          ? pinnedGithubReleaseAssetUrl(artifact.originDownloadUrl ?? artifact.downloadUrl)
+          : null;
     if (!githubAssetUrl) return {};
     try {
       const mirror = await this.downloadMirrorService.getEffectiveConfig();
