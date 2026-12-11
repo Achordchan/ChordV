@@ -118,9 +118,10 @@ export class DownloadMirrorService {
       });
       const value = (row?.value ?? {}) as StoredDownloadMirrorConfig;
       return {
-        // 以前保存的自定义镜像和“允许客户端自定义镜像”不再生效。
         defaultMirrorPrefix: DEFAULT_GITHUB_MIRROR_PREFIXES,
-        allowClientMirror: false,
+        // 后台已没有这个开关；以前保存的值只作用于旧式下载（非 GitHub 远程组件、旧版安装包解析），
+        // 与本 PR 之前的默认值一致（没存过视为允许），以免只能经客户端代理下载的用户被断掉。
+        allowClientMirror: value.allowClientMirror !== false,
         // Absent means "written before this flag existed", which must keep the old
         // behaviour rather than silently changing where a server fetches updates.
         useMirrorForSystemUpdate: value.useMirrorForSystemUpdate !== false,

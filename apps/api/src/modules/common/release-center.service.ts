@@ -1827,14 +1827,15 @@ function mergeReleaseFallbackArtifacts(
 }
 
 /**
- * 固定标签的 GitHub Release 外链用内置镜像，以前保存的自定义镜像接在后面兜底；其他外链（含 releases/latest
- * 这类会被镜像缓存成旧版的别名）只用以前保存的自定义镜像，与本 PR 之前一致。
+ * 固定标签、且登记了 SHA256 的 GitHub Release 外链用内置镜像，以前保存的自定义镜像接在后面兜底：
+ * 公共镜像是第三方，客户端必须能按哈希校验下载内容才能交给它们。没有哈希的外链、以及其他外链
+ * （含 releases/latest 这类会被镜像缓存成旧版的别名）只用以前保存的自定义镜像，与本 PR 之前一致。
  */
 export function releaseArtifactMirrorPrefix(
-  artifact: { downloadUrl?: string | null },
+  artifact: { downloadUrl?: string | null; fileHash?: string | null },
   mirror: { defaultMirrorPrefix: string | null; legacyMirrorPrefix: string | null }
 ) {
-  return pinnedGithubReleaseAssetUrl(artifact.downloadUrl)
+  return pinnedGithubReleaseAssetUrl(artifact.downloadUrl) && artifact.fileHash?.trim()
     ? builtInMirrorsWithSavedFallback(mirror.defaultMirrorPrefix, mirror.legacyMirrorPrefix)
     : mirror.legacyMirrorPrefix;
 }
