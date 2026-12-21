@@ -44,6 +44,7 @@ mod presence_keepalive;
 #[cfg(not(target_os = "android"))]
 mod tray_menu;
 mod os_version;
+mod windows_vpn;
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -6346,11 +6347,16 @@ fn matches_our_proxy(host: Option<&str>, port: Option<u16>, expected_port: u16) 
 
 #[cfg(windows)]
 fn detect_windows_external_network_conflict(http_port: u16, socks_port: u16) -> Result<(), String> {
-    if let Some(vpn_name) = detect_connected_windows_vpn_name()? {
-        return Err(format!(
-            "external_vpn_conflict: 检测到系统中已有 VPN 正在运行（{}），请先断开后再连接 ChordV。",
-            vpn_name
-        ));
+    // VPN 检测只是提醒用户避免双重 VPN，读不到时（接口异常）不能把所有连接都挡住，按“没有检测到”继续。
+    match windows_vpn::detect_connected_windows_vpn_name() {
+        Ok(Some(vpn_name)) => {
+            return Err(format!(
+                "external_vpn_conflict: 检测到系统中已有 VPN 正在运行（{}），请先断开后再连接 ChordV。",
+                vpn_name
+            ));
+        }
+        Ok(None) => {}
+        Err(error) => eprintln!("[chordv] windows vpn check skipped: {error}"),
     }
 
     let _ = socks_port;
@@ -6363,28 +6369,6 @@ fn detect_windows_external_network_conflict(http_port: u16, socks_port: u16) -> 
     }
 
     Ok(())
-}
-
-#[cfg(windows)]
-fn detect_connected_windows_vpn_name() -> Result<Option<String>, String> {
-    let mut command = Command::new("powershell");
-    command.creation_flags(CREATE_NO_WINDOW);
-    let output = command
-        .args([
-            "-NoProfile",
-            "-Command",
-            "Get-VpnConnection | Where-Object {$_.ConnectionStatus -eq 'Connected'} | Select-Object -ExpandProperty Name",
-        ])
-        .bounded_output()
-        .map_err(|error| format!("无法完成系统网络检查：{error}"))?;
-    if !output.status.success() {
-        return Err("无法读取系统 VPN 状态".into());
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    Ok(text.lines()
-        .map(str::trim)
-        .find(|value| !value.is_empty())
-        .map(|value| value.to_string()))
 }
 
 #[cfg(windows)]
