@@ -22,9 +22,23 @@ function testForceConnectOnlyOffersForExternalConflicts() {
   assert.ok(other && !canForceConnectGuidance(other.code), "unrelated failures must never offer force connect");
 }
 
+// 桌面内核实际报出的文字（lib.rs）必须落到对应分类，否则客户只能看到“暂时无法建立连接”。
+function testDesktopRuntimeErrorsAreClassified() {
+  const cases: Array<[string, string]> = [
+    ["设置系统代理失败：reg 命令执行失败：[\"add\"]", "windows_proxy_failed"],
+    ["本地代理端口启动失败", "windows_local_proxy_failed"],
+    ["内核启动失败：exit code: 1\nxray log", "runtime_exited"]
+  ];
+  for (const [raw, code] of cases) {
+    const guidance = deriveGuidanceFromConnectFailure(readError(raw), null, "windows");
+    assert.equal(guidance?.code, code, raw);
+  }
+}
+
 function main() {
   testPanelProvisioningPendingUsesActionableGuidance();
   testForceConnectOnlyOffersForExternalConflicts();
+  testDesktopRuntimeErrorsAreClassified();
   console.log("desktop connection guidance regression checks passed");
 }
 

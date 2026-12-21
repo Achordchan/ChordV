@@ -489,6 +489,7 @@ function deriveGuidanceFromRuntimeFailureText(
 
   if (
     message.includes("系统代理设置失败") ||
+    message.includes("设置系统代理失败") ||
     message.includes("Windows 系统代理设置失败") ||
     message.includes("代理接管失败") ||
     message.includes("InternetSetOption") ||
@@ -509,6 +510,7 @@ function deriveGuidanceFromRuntimeFailureText(
     message.includes("本地代理启动失败") ||
     message.includes("本地代理未就绪") ||
     message.includes("本地代理端口未就绪") ||
+    message.includes("本地代理端口启动失败") ||
     message.includes("连通性检查失败") ||
     message.includes("代理连通性检查失败")
   ) {
@@ -528,6 +530,7 @@ function deriveGuidanceFromRuntimeFailureText(
     message.includes("xray 已退出") ||
     message.includes("核心已退出") ||
     message.includes("内核进程已退出") ||
+    message.includes("内核启动失败") ||
     message.includes("spawn") ||
     message.includes("启动 xray 失败")
   ) {
